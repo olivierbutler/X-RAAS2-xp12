@@ -319,11 +319,14 @@ bool XPImgWindowInit() {
 
 	const std::string xpReg  = xpFonts + "Roboto-Regular.ttf";
 	const std::string xpBold = xpFonts + "Roboto-Bold.ttf";
+	const std::string xpB612Mono = xpFonts + "B612Mono-Regular.ttf";
 	const std::string xpMono = xpFonts + "DejaVuSansMono.ttf";
 	const std::string xpFallback = GetXPlanePath() + WND_STANDARD_FONT;
 
 	// Canonical ImGee 9-slot typography suite (genuine Regular, SemiBold Title,
 	// Bold, Italic, BoldItalic, and Monospace -- zero faux-italic fallbacks!)
+	// Note: B612Mono (Airbus cockpit monospace, asc=+0.965) matches Aileron's
+	// baseline (+0.970) closely so inline `code` stays dead-level in prose.
 	ImFont* fontRegular = LoadFontWithFallback(aileronReg, xpReg, static_cast<float>(WND_FONT_SIZE), latinRanges);
 	if (!fontRegular) {
 		fontRegular = LoadFontWithFallback(xpFallback, "", static_cast<float>(WND_FONT_SIZE), latinRanges);
@@ -337,9 +340,15 @@ bool XPImgWindowInit() {
 	ImFont* fontSmall      = LoadFontWithFallback(aileronReg,   xpReg,  static_cast<float>(WND_FONT_SIZE - 2), latinRanges);
 	ImFont* fontBold       = LoadFontWithFallback(aileronBold,  xpBold, static_cast<float>(WND_FONT_SIZE),     latinRanges);
 	ImFont* fontBoldLarge  = LoadFontWithFallback(aileronBold,  xpBold, static_cast<float>(WND_FONT_SIZE + 3), latinRanges);
-	ImFont* fontMono       = LoadFontWithFallback(shareMono,    xpMono, static_cast<float>(WND_FONT_SIZE - 1), latinRanges);
+	ImFont* fontMono       = LoadFontWithFallback(xpB612Mono,   xpMono, static_cast<float>(WND_FONT_SIZE),     latinRanges);
+	if (!fontMono) {
+		fontMono = LoadFontWithFallback(shareMono, "", static_cast<float>(WND_FONT_SIZE), latinRanges);
+	}
 	ImFont* fontItalic     = LoadFontWithFallback(aileronItal,  xpReg,  static_cast<float>(WND_FONT_SIZE),     latinRanges);
-	ImFont* fontMonoMed    = LoadFontWithFallback(shareMono,    xpMono, static_cast<float>(WND_FONT_SIZE + 1), latinRanges);
+	ImFont* fontMonoMed    = LoadFontWithFallback(xpB612Mono,   xpMono, static_cast<float>(WND_FONT_SIZE + 1), latinRanges);
+	if (!fontMonoMed) {
+		fontMonoMed = LoadFontWithFallback(shareMono, "", static_cast<float>(WND_FONT_SIZE + 1), latinRanges);
+	}
 	ImFont* fontBoldItalic = LoadFontWithFallback(aileronBItal, xpBold, static_cast<float>(WND_FONT_SIZE),     latinRanges);
 	ImFont* fontTiny       = LoadFontWithFallback(aileronReg,   xpReg,  static_cast<float>(WND_FONT_SIZE - 4), latinRanges);
 
