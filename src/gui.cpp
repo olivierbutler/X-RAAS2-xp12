@@ -119,8 +119,8 @@ enum
     RECREATE_CACHE_CMD
 };
 
-#define MAIN_WINDOW_W 780
-#define MAIN_WINDOW_H 565
+#define MAIN_WINDOW_W 800
+#define MAIN_WINDOW_H 585
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
@@ -336,7 +336,7 @@ SettingsWindow::SettingsWindow(WndMode _mode)
                   WndRect(0, MAIN_WINDOW_H, MAIN_WINDOW_W, 0))
 {
     SetWindowTitle(XRAAS_MENU_NAME " Configuration");
-    SetWindowResizingLimits(680, 490, 1600, 1100);
+    SetWindowResizingLimits(680, 440, 1600, 1100);
     mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
     mChromeConfig.tier = ImGui::WindowChromeTier::Panel;
     mChromeConfig.width_policy = ImGui::WindowChromeWidthPolicy::MinWidthLock;
@@ -551,8 +551,14 @@ void SettingsWindow::buildInterface()
 
 void SettingsWindow::buildPreferencesContent()
 {
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ROUNDED);
     const float zoom = prefs_chrome_state().GetZoom();
+    const ImGuiStyle &baseStyle = ImGui::GetStyle();
+    const float scaledFramePadY = (std::max)(1.5f, std::round(baseStyle.FramePadding.y * zoom));
+    const float scaledItemSpY   = (std::max)(2.0f, std::round(baseStyle.ItemSpacing.y * zoom));
+    const float scaledWinPadY   = (std::max)(3.0f, std::round(baseStyle.WindowPadding.y * zoom));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ROUNDED);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(baseStyle.FramePadding.x, scaledFramePadY));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(baseStyle.ItemSpacing.x, scaledItemSpY));
     const float lineH = ImGui::GetTextLineHeightWithSpacing();
     const float frameH = ImGui::GetFrameHeightWithSpacing();
 #ifdef XRAAS_IS_EMBEDDED
@@ -561,8 +567,8 @@ void SettingsWindow::buildPreferencesContent()
     const float footerButtonRows = 3.0f;
 #endif
     const float footerHeight =
-        frameH * footerButtonRows + lineH * 5.0f +
-        ImGui::GetStyle().ItemSpacing.y * 3.0f + 8.0f;
+        frameH * footerButtonRows + lineH * 4.5f +
+        scaledItemSpY * 3.0f + 6.0f;
 
 #define SECTION_TILE(title)                                               \
     do                                                                    \
@@ -607,84 +613,126 @@ void SettingsWindow::buildPreferencesContent()
         Tooltip(monitor_tooltips[idx]);                                \
     } while (0)
 
-#define SLIDER_FLOAT(var, label, tool_tip, format, min, max, multiplier)  \
-    do                                                                    \
-    {                                                                     \
-        float temp = static_cast<float>(config.var * multiplier);         \
-        ImGui::TableNextRow();                                            \
-        ImGui::TableNextColumn();                                         \
-        LabelWithTooltip(label, tool_tip);                                \
-        ImGui::TableNextColumn();                                         \
-        ImGui::SetNextItemWidth(-FLT_MIN);                                \
-        ImGui::MouseWheelSlider("##" #var, &temp, static_cast<float>(min),\
-                                static_cast<float>(max), format);         \
-        Tooltip(tool_tip);                                                \
-        config.var = temp / multiplier;                                   \
+    // Dynamic interaction tooltips for Tab 3 controls -- reflects live mouse-wheel availability
+    auto showControlHint = [](ImGuiID id, bool isDrag) {
+        const ImVec2 rMin = ImGui::GetItemRectMin();
+        const ImVec2 rMax = ImGui::GetItemRectMax();
+        // Exclude the abutting right-hand Reset button so its own revert/restore tooltip shows cleanly
+        const float resetZoneW = ImGui::GetFrameHeight() * 1.25f;
+        const bool overTrack = (rMax.x - resetZoneW > rMin.x) &&
+                               ImGui::IsMouseHoveringRect(rMin, ImVec2(rMax.x - resetZoneW, rMax.y)) &&
+                               ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+        const bool wheelOk = !ImGui::Contrib::IsCurrentWindowScrollableY();
+        const char *hint = nullptr;
+        if (isDrag)
+        {
+            hint = wheelOk
+                ? "**Adjust Value**\n\n- **Mouse wheel:** step cleanly\n- **Drag horizontally:** scrub value\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number"
+                : "**Adjust Value**\n\n- **Drag horizontally:** scrub value\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+        }
+        else
+        {
+            hint = wheelOk
+                ? "**Adjust Slider**\n\n- **Mouse wheel** or **drag** to adjust\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number"
+                : "**Adjust Slider**\n\n- **Drag** to adjust\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+        }
+        ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
+    };
+
+#define SLIDER_FLOAT(var, label, tool_tip, format, def_val, min, max, multiplier) \
+    do                                                                            \
+    {                                                                             \
+        float temp = static_cast<float>(config.var * multiplier);                 \
+        ImGui::TableNextRow();                                                    \
+        ImGui::TableNextColumn();                                                 \
+        LabelWithTooltip(label, tool_tip);                                        \
+        ImGui::TableNextColumn();                                                 \
+        ImGui::SetNextItemWidth(-FLT_MIN);                                        \
+        ImGui::MouseWheelSliderWithReset("##" #var, &temp,                        \
+                                         static_cast<float>(def_val),             \
+                                         static_cast<float>(min),                 \
+                                         static_cast<float>(max), format,         \
+                                         ImGuiSliderFlags_AlwaysClamp);           \
+        showControlHint(ImGui::GetID("##hint_" #var), false);                     \
+        config.var = temp / multiplier;                                           \
     } while (0)
 
-#define DRAG_INT(var, label, tool_tip, format, step, min, max)            \
-    do                                                                    \
-    {                                                                     \
-        ImGui::TableNextRow();                                            \
-        ImGui::TableNextColumn();                                         \
-        LabelWithTooltip(label, tool_tip);                                \
-        ImGui::TableNextColumn();                                         \
-        ImGui::SetNextItemWidth(-FLT_MIN);                                \
-        ImGui::MouseWheelDrag("##" #var, &config.var,                     \
-                              static_cast<float>(step) * 0.25f,           \
-                              min, max, format,                           \
-                              ImGuiSliderFlags_AlwaysClamp,               \
-                              static_cast<float>(step));                  \
-        Tooltip(tool_tip);                                                \
+#define DRAG_INT(var, label, tool_tip, format, def_val, step, min, max)           \
+    do                                                                            \
+    {                                                                             \
+        ImGui::TableNextRow();                                                    \
+        ImGui::TableNextColumn();                                                 \
+        LabelWithTooltip(label, tool_tip);                                        \
+        ImGui::TableNextColumn();                                                 \
+        ImGui::SetNextItemWidth(-FLT_MIN);                                        \
+        ImGui::MouseWheelDragWithReset("##" #var, &config.var,                    \
+                                       static_cast<int>(def_val),                 \
+                                       static_cast<float>(step) * 0.25f,          \
+                                       min, max, format,                          \
+                                       ImGuiSliderFlags_AlwaysClamp,              \
+                                       static_cast<float>(step));                 \
+        showControlHint(ImGui::GetID("##hint_" #var), true);                      \
     } while (0)
 
-#define DRAG_DOUBLE(var, label, tool_tip, format, step, min, max)         \
-    do                                                                    \
-    {                                                                     \
-        float temp = static_cast<float>(config.var);                      \
-        ImGui::TableNextRow();                                            \
-        ImGui::TableNextColumn();                                         \
-        LabelWithTooltip(label, tool_tip);                                \
-        ImGui::TableNextColumn();                                         \
-        ImGui::SetNextItemWidth(-FLT_MIN);                                \
-        if (ImGui::MouseWheelDrag("##" #var, &temp,                       \
-                                  static_cast<float>(step) * 0.25f,       \
-                                  static_cast<float>(min),                \
-                                  static_cast<float>(max), format,        \
-                                  ImGuiSliderFlags_AlwaysClamp,           \
-                                  static_cast<float>(step)))              \
-        {                                                                 \
-            config.var = static_cast<double>(temp);                       \
-        }                                                                 \
-        Tooltip(tool_tip);                                                \
+#define DRAG_DOUBLE(var, label, tool_tip, format, def_val, step, min, max)        \
+    do                                                                            \
+    {                                                                             \
+        float temp = static_cast<float>(config.var);                              \
+        ImGui::TableNextRow();                                                    \
+        ImGui::TableNextColumn();                                                 \
+        LabelWithTooltip(label, tool_tip);                                        \
+        ImGui::TableNextColumn();                                                 \
+        ImGui::SetNextItemWidth(-FLT_MIN);                                        \
+        if (ImGui::MouseWheelDragWithReset("##" #var, &temp,                      \
+                                           static_cast<float>(def_val),           \
+                                           static_cast<float>(step) * 0.25f,      \
+                                           static_cast<float>(min),               \
+                                           static_cast<float>(max), format,       \
+                                           ImGuiSliderFlags_AlwaysClamp,          \
+                                           static_cast<float>(step)))             \
+        {                                                                         \
+            config.var = static_cast<double>(temp);                               \
+        }                                                                         \
+        showControlHint(ImGui::GetID("##hint_" #var), true);                      \
     } while (0)
 
-#define INPUT_TEXT(var, label, tool_tip)                            \
-    do                                                              \
-    {                                                               \
-        ImGui::TableNextRow();                                      \
-        ImGui::TableNextColumn();                                   \
-        LabelWithTooltip(label, tool_tip);                          \
-        ImGui::TableNextColumn();                                   \
-        ImGui::SetNextItemWidth(-FLT_MIN);                          \
-        ImGui::PushID(label);                                       \
-        ImGui::InputText("##v", config.var, IM_ARRAYSIZE(config.var)); \
-        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);        \
-        Tooltip(tool_tip);                                          \
-        ImGui::PopID();                                             \
-    } while (0)
-
-#define COMBO_LIST(list, var, label, tool_tip)   \
-    do                                           \
-    {                                            \
-        list.selected = config.var;              \
-        ImGui::TableNextRow();                   \
-        ImGui::TableNextColumn();                \
-        LabelWithTooltip(label, tool_tip);       \
-        ImGui::TableNextColumn();                \
-        ImGui::SetNextItemWidth(-FLT_MIN);       \
-        comboList(&list, tool_tip);              \
-        config.var = list.selected;              \
+#define INPUT_TEXT_WITH_RESET(var, label, tool_tip, def_str)                      \
+    do                                                                            \
+    {                                                                             \
+        static char s_last_font[MAX_PATH] = "";                                   \
+        ImGui::TableNextRow();                                                    \
+        ImGui::TableNextColumn();                                                 \
+        LabelWithTooltip(label, tool_tip);                                        \
+        ImGui::TableNextColumn();                                                 \
+        ImGui::PushID(label);                                                     \
+        const float btnW = ImGui::GetFrameHeight();                               \
+        const float fieldW = (std::max)(50.0f, ImGui::GetContentRegionAvail().x - btnW); \
+        ImGui::SetNextItemWidth(fieldW);                                          \
+        ImGui::InputText("##v", config.var, IM_ARRAYSIZE(config.var));            \
+        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                      \
+        Tooltip(tool_tip);                                                        \
+        ImGui::SameLine(0.0f, 0.0f);                                              \
+        const bool isMod = (strcmp(config.var, def_str) != 0 && config.var[0] != '\0'); \
+        const bool canRestore = (!isMod && s_last_font[0] != '\0' && strcmp(s_last_font, def_str) != 0); \
+        if (ImGui::ResetButton("##reset", isMod, btnW, true, nullptr, canRestore)) \
+        {                                                                         \
+            if (isMod)                                                            \
+            {                                                                     \
+                strlcpy(s_last_font, config.var, sizeof(s_last_font));            \
+                strlcpy(config.var, def_str, sizeof(config.var));                 \
+            }                                                                     \
+            else if (canRestore)                                                  \
+            {                                                                     \
+                strlcpy(config.var, s_last_font, sizeof(config.var));             \
+            }                                                                     \
+        }                                                                         \
+        if (isMod)                                                                \
+            ImGui::TimedTooltip::Text("Click to revert to default (%s).", def_str); \
+        else if (canRestore)                                                      \
+            ImGui::TimedTooltip::Text("At default (%s). Click to restore previous (%s).", def_str, s_last_font); \
+        else                                                                      \
+            ImGui::TimedTooltip::Text("Already at default (%s).", def_str);       \
+        ImGui::PopID();                                                           \
     } while (0)
 
     // Begin the tab bar
@@ -701,9 +749,10 @@ void SettingsWindow::buildPreferencesContent()
         {
             const float tabChildHeight =
                 (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea1", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, 3.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.5f, std::round(3.0f * zoom))));
             if (ImGui::BeginTable("##global_cols", 2,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
@@ -763,6 +812,7 @@ void SettingsWindow::buildPreferencesContent()
             }
             ImGui::PopStyleVar();
             ImGui::EndChild();
+            ImGui::PopStyleVar();
             ImGui::EndTabItem();
         }
 
@@ -776,11 +826,12 @@ void SettingsWindow::buildPreferencesContent()
         {
             const float tabChildHeight =
                 (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea2", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, 3.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.5f, std::round(2.5f * zoom))));
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
-                                ImVec2(ImGui::GetStyle().ItemSpacing.x, 3.0f));
+                                ImVec2(baseStyle.ItemSpacing.x, (std::max)(1.5f, std::round(2.5f * zoom))));
             if (ImGui::BeginTable("##monitor_cols", 2,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
@@ -833,66 +884,76 @@ void SettingsWindow::buildPreferencesContent()
             }
             ImGui::PopStyleVar(2);
             ImGui::EndChild();
+            ImGui::PopStyleVar();
             ImGui::EndTabItem();
         }
 
         // Tab 3: Two fixed vertical columns (11 left, 11 right) using
-        // MouseWheelSlider + MouseWheelDrag (wheel step, drag, or double-click /
-        // Cmd-click to type) with units formatted inline so all controls align
-        // cleanly and zero scrollbar keeps mouse-wheel stepping active!
+        // MouseWheelSliderWithReset + MouseWheelDragWithReset +
+        // MouseWheelComboWithReset (true factory defaults from xraas_cfg.c
+        // with instant toggle-back undo and live mouse-wheel stepping!).
         bool tab3 = ImGui::BeginTabItem("Customize parameters");
         ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
-        Tooltip("**Customize Parameters**\n\nFine-tune runway length thresholds, approach gates, flap limits, and visual overlay styling.\n\n<small>_Tip: scroll mouse wheel or drag any numeric field; double-click or Cmd/Ctrl-click to type an exact value._</small>");
+        Tooltip("**Customize Parameters**\n\nFine-tune runway length thresholds, approach gates, flap limits, and visual overlay styling. Every control includes an inline reset/restore toggle back to its X-RAAS factory default.");
         if (tab3)
         {
             const float tabChildHeight =
                 (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea3", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14.0f, 3.0f));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14.0f, (std::max)(1.5f, std::round(2.5f * zoom))));
             if (ImGui::BeginTable("##params_cols", 2,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
                                       ImGuiTableFlags_PadOuterX,
                                   ImVec2(ImGui::GetContentRegionAvail().x, 0)))
             {
+                const float subCellPadY = (std::max)(1.5f, std::round(2.0f * zoom));
+#if ACF_TYPE == FF_A320_ACF_TYPE
+                const int defTakeoffDist = 1500;
+                const int defLandingDist = 1100;
+#else
+                const int defTakeoffDist = 1000;
+                const int defLandingDist = 800;
+#endif
                 ImGui::TableNextRow();
 
                 // Left column: Audio, Aircraft & Runway Thresholds
                 ImGui::TableSetColumnIndex(0);
                 {
-                    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, 2.5f));
+                    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, subCellPadY));
                     const float colW = ImGui::GetContentRegionAvail().x;
                     if (ImGui::BeginTable("##params_left", 2, ImGuiTableFlags_SizingStretchProp,
                                           ImVec2(colW, 0)))
                     {
-                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.48f);
-                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.52f);
+                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.45f);
+                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.55f);
 
                         SLIDER_FLOAT(voice_volume, "Audio volume", voice_volume_tooltip, "%.0f %%",
-                                     0, 100, 100);
+                                     100.0f, 0, 100, 100);
 #if ACF_TYPE == NO_ACF_TYPE
                         DRAG_INT(min_engines, "Min. engines", min_engines_tooltip, "%d",
-                                 1, 1, 10);
+                                 2, 1, 1, 10);
                         DRAG_INT(min_mtow, "Min. MTOW", min_mtow_tooltip, "%d kg",
-                                 1000, 0, 200000);
+                                 5700, 1000, 0, 200000);
 #endif /* ACF_TYPE == NO_ACF_TYPE */
                         DRAG_INT(min_takeoff_dist, "Min. takeoff dist.",
-                                 min_takeoff_dist_tooltip, "%d m", 100, 0, 10000);
+                                 min_takeoff_dist_tooltip, "%d m", defTakeoffDist, 100, 0, 10000);
                         DRAG_INT(min_landing_dist, "Min. landing dist.",
-                                 min_landing_dist_tooltip, "%d m", 100, 0, 10000);
+                                 min_landing_dist_tooltip, "%d m", defLandingDist, 100, 0, 10000);
                         DRAG_INT(min_rotation_dist, "Min. rotation dist.",
-                                 min_rotation_dist_tooltip, "%d m", 100, 0, 10000);
+                                 min_rotation_dist_tooltip, "%d m", 400, 100, 0, 10000);
                         DRAG_DOUBLE(min_rotation_angle, "Min. rotation angle",
-                                    min_rotation_angle_tooltip, "%.1f deg", 0.1f, 0.0f, 10.0f);
+                                    min_rotation_angle_tooltip, "%.1f deg", 3.0f, 0.1f, 0.0f, 10.0f);
                         DRAG_INT(stop_dist_cutoff, "Runway cutoff len.",
-                                 stop_dist_cutoff_tooltip, "%d m", 100, 0, 10000);
+                                 stop_dist_cutoff_tooltip, "%d m", 1600, 100, 0, 10000);
                         DRAG_INT(on_rwy_warn_initial, "Hold warn (initial)",
-                                 on_rwy_warn_initial_tooltip, "%d sec", 1, 0, 1000);
+                                 on_rwy_warn_initial_tooltip, "%d sec", 60, 1, 0, 1000);
                         DRAG_INT(on_rwy_warn_repeat, "Hold warn (repeat)",
-                                 on_rwy_warn_repeat_tooltip, "%d sec", 1, 0, 1000);
+                                 on_rwy_warn_repeat_tooltip, "%d sec", 120, 1, 0, 1000);
                         DRAG_INT(on_rwy_warn_max_n, "Hold warn maximum",
-                                 on_rwy_warn_max_n_tooltip, "%d", 1, 0, 100);
+                                 on_rwy_warn_max_n_tooltip, "%d", 3, 1, 0, 100);
 
                         ImGui::EndTable();
                     }
@@ -902,38 +963,56 @@ void SettingsWindow::buildPreferencesContent()
                 // Right column: Approach Gates, Flaps & Visual Overlay
                 ImGui::TableSetColumnIndex(1);
                 {
-                    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, 2.5f));
+                    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, subCellPadY));
                     const float colW = ImGui::GetContentRegionAvail().x;
                     if (ImGui::BeginTable("##params_right", 2, ImGuiTableFlags_SizingStretchProp,
                                           ImVec2(colW, 0)))
                     {
-                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.48f);
-                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.52f);
+                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.45f);
+                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.55f);
 
                         SLIDER_FLOAT(gpa_limit_mult, "GPA limit multiplier", gpa_limit_mult_tooltip,
-                                     "%.1f", 0, 10, 1);
+                                     "%.1f", 2.0f, 0, 10, 1);
                         SLIDER_FLOAT(gpa_limit_max, "GPA limit maximum", gpa_limit_max_tooltip,
-                                     "%.1f deg", 0, 10, 1);
+                                     "%.1f deg", 8.0f, 0, 10, 1);
                         DRAG_INT(long_land_lim_abs, "Long land abs. limit",
-                                 long_land_lim_abs_tooltip, "%d m", 10, 0, 10000);
+                                 long_land_lim_abs_tooltip, "%d m", 610, 10, 0, 10000);
                         SLIDER_FLOAT(long_land_lim_fract, "Long land fraction",
-                                     long_land_lim_fract_tooltip, "%.2f", 0, 1, 1);
+                                     long_land_lim_fract_tooltip, "%.2f", 0.25f, 0, 1, 1);
 #if ACF_TYPE == NO_ACF_TYPE
                         SLIDER_FLOAT(min_landing_flap, "Min. landing flaps",
-                                     min_landing_flap_tooltip, "%.2f", 0, 1, 1);
+                                     min_landing_flap_tooltip, "%.2f", 0.50f, 0, 1, 1);
                         SLIDER_FLOAT(min_takeoff_flap, "Min. takeoff flaps",
-                                     min_takeoff_flap_tooltip, "%.2f", 0, 1, 1);
+                                     min_takeoff_flap_tooltip, "%.2f", 0.10f, 0, 1, 1);
                         SLIDER_FLOAT(max_takeoff_flap, "Max. takeoff flaps",
-                                     max_takeoff_flap_tooltip, "%.2f", 0, 1, 1);
+                                     max_takeoff_flap_tooltip, "%.2f", 0.75f, 0, 1, 1);
 #endif /* ACF_TYPE == NO_ACF_TYPE */
                         DRAG_INT(nd_alert_timeout, "Visual alert timeout",
-                                 nd_alert_timeout_tooltip, "%d sec", 1, 0, 1000);
-                        COMBO_LIST(nd_alert_filter_list, nd_alert_filter, "Visual alert filter",
-                                   nd_alert_filter_tooltip);
-                        INPUT_TEXT(nd_alert_overlay_font, "Overlay font file",
-                                   nd_alert_overlay_font_tooltip);
+                                 nd_alert_timeout_tooltip, "%d sec", 7, 1, 0, 1000);
+                        {
+                            static const char *kFilterItems[] = {"ALL", "NON-R", "CAUT"};
+                            static const char *kFilterTips[] = {
+                                "Show all visual alerts (routine, non-routine, and caution).",
+                                "Show non-routine and caution visual alerts only.",
+                                "Show caution visual alerts only."
+                            };
+                            ImGui::TableNextRow();
+                            ImGui::TableNextColumn();
+                            LabelWithTooltip("Visual alert filter", nd_alert_filter_tooltip);
+                            ImGui::TableNextColumn();
+                            ImGui::SetNextItemWidth(-FLT_MIN);
+                            ImGui::MouseWheelComboWithReset("##nd_alert_filter",
+                                                            &config.nd_alert_filter,
+                                                            ND_ALERT_ROUTINE,
+                                                            kFilterItems,
+                                                            IM_ARRAYSIZE(kFilterItems),
+                                                            -1, false, nullptr, kFilterTips);
+                        }
+                        INPUT_TEXT_WITH_RESET(nd_alert_overlay_font, "Overlay font file",
+                                              nd_alert_overlay_font_tooltip, default_font_label);
                         DRAG_INT(nd_alert_overlay_font_size, "Overlay font size",
-                                 nd_alert_overlay_font_size_tooltip, "%d px", 1, 8, 100);
+                                 nd_alert_overlay_font_size_tooltip, "%d px",
+                                 ND_alert_overlay_default_font_size, 1, 8, 100);
 
                         ImGui::EndTable();
                     }
@@ -944,6 +1023,7 @@ void SettingsWindow::buildPreferencesContent()
             }
             ImGui::PopStyleVar();
             ImGui::EndChild();
+            ImGui::PopStyleVar();
             ImGui::EndTabItem();
         }
 
@@ -1110,7 +1190,7 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::PopStyleColor();
     }
 
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(3);
 }
 
 SettingsWindow *setup_window = nullptr;
