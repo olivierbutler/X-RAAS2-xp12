@@ -627,14 +627,14 @@ void SettingsWindow::buildPreferencesContent()
         if (isDrag)
         {
             hint = wheelOk
-                ? "**Adjust Value**\n\n- **Mouse wheel:** step cleanly\n- **Drag horizontally:** scrub value\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number"
-                : "**Adjust Value**\n\n- **Drag horizontally:** scrub value\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |"
+                : "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
         else
         {
             hint = wheelOk
-                ? "**Adjust Slider**\n\n- **Mouse wheel** or **drag** to adjust\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number"
-                : "**Adjust Slider**\n\n- **Drag** to adjust\n- **Double-click** _(or Cmd/Ctrl-click)_**:** type an exact number\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |"
+                : "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Slide horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
         ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
     };
@@ -1065,7 +1065,7 @@ void SettingsWindow::buildPreferencesContent()
                         "X-RAAS Runway Advisory",
                         "<badge=#1e5f99>ADVISORY</badge> Approaching **`RWY 28R`** -- verify clearance before crossing hold-short line.",
                         XRAAS_TOAST_INFO, 2, 6.0f, B_TRUE,
-                        "Hover to pause  --  Click to dismiss  --  Right-drag to move",
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
                         "xraas_test_advisory", B_FALSE);
                     break;
                 case 1:
@@ -1073,7 +1073,7 @@ void SettingsWindow::buildPreferencesContent()
                         "ON RUNWAY 28R",
                         "<badge=#b86e00>CAUTION</badge> Extended holding on active **`RWY 28R`** -- *1,850 m* remaining.",
                         XRAAS_TOAST_WARNING, 5, 7.0f, B_TRUE,
-                        "Hover to pause  --  Click to dismiss  --  Right-drag to move",
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
                         "xraas_test_caution", B_FALSE);
                     break;
                 case 2:
@@ -1081,7 +1081,7 @@ void SettingsWindow::buildPreferencesContent()
                         "SHORT RUNWAY 28R",
                         "<badge=#c62828>WARNING</badge> **`750 M REMAINING`** -- below minimum takeoff length (`1,000 m`).",
                         XRAAS_TOAST_ERROR, 10, 8.0f, B_TRUE,
-                        "Hover to pause  --  Click to dismiss  --  Right-drag to move",
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
                         "xraas_test_warning", B_FALSE);
                     break;
                 default:
@@ -1089,7 +1089,7 @@ void SettingsWindow::buildPreferencesContent()
                         "X-RAAS " XRAAS2_VERSION,
                         "<pill=#2e7d32>ACTIVE</pill> Annunciations ready using **feet** (`US` runway numbering).",
                         XRAAS_TOAST_SUCCESS, 2, 5.0f, B_TRUE,
-                        "Click to open Configuration  --  Right-drag to move",
+                        "Click to open Configuration  --  <icon close /> Dismiss  --  Drag grip or right-drag",
                         "xraas_test_status", B_TRUE);
                     break;
                 }
