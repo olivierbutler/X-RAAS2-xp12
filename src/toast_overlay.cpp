@@ -27,78 +27,20 @@ extern void gui_show_setup_window(void);
 
 namespace {
 
-// Thin subclass enabling right-drag repositioning on live toasts (and
-// preserving the user's parked 2D position across subsequent alerts) until
-// ImgToastWindow.h enables right-drag by default upstream.
-class XRaasToastWindow : public ImgToastWindow {
-public:
-	using ImgToastWindow::ImgToastWindow;
+std::unique_ptr<ImgToastWindow> gToastWindow;
 
-	void RestoreUserPosIfSet()
-	{
-		if (mHasUserPos && !IsInVR() && !IsPoppedOut()) {
-			int l = 0, t = 0, r = 0, b = 0;
-			GetWindowGeometry(l, t, r, b);
-			const int w = (r > l) ? (r - l) : 320;
-			const int h = (t > b) ? (t - b) : 72;
-			SetWindowGeometry(mUserLeft, mUserTop, mUserLeft + w, mUserTop - h);
-		}
-	}
-
-protected:
-	ImGuiWindowFlags_ beforeBegin() override
-	{
-		// Omit ImGuiWindowFlags_NoMove so ImgWindow keeps bCanMove = true,
-		// enabling right-drag to reposition live toasts while ClearWindowDragArea()
-		// still keeps left-clicks clean for body Consume() and [X] Dismiss().
-		ImGuiWindowFlags_ flags = ImgToastWindow::beforeBegin();
-		return static_cast<ImGuiWindowFlags_>(flags & ~ImGuiWindowFlags_NoMove);
-	}
-
-	void onMoveEnd(bool committed) override
-	{
-		ImgToastWindow::onMoveEnd(committed);
-		if (committed && !IsInVR() && !IsPoppedOut()) {
-			int l = 0, t = 0, r = 0, b = 0;
-			GetWindowGeometry(l, t, r, b);
-			mUserLeft = l;
-			mUserTop = t;
-			mHasUserPos = true;
-		}
-	}
-
-	void buildInterface() override
-	{
-		ImgToastWindow::buildInterface();
-		if (mHasUserPos && GetVisible() && !IsInVR() && !IsPoppedOut() && !IsWindowMoving()) {
-			int l = 0, t = 0, r = 0, b = 0;
-			GetWindowGeometry(l, t, r, b);
-			if (l != mUserLeft || t != mUserTop) {
-				const int w = (r > l) ? (r - l) : 320;
-				const int h = (t > b) ? (t - b) : 72;
-				SetWindowGeometry(mUserLeft, mUserTop, mUserLeft + w, mUserTop - h);
-			}
-		}
-	}
-
-private:
-	bool mHasUserPos = false;
-	int mUserLeft = 0;
-	int mUserTop = 0;
-};
-
-std::unique_ptr<XRaasToastWindow> gToastWindow;
-
-XRaasToastWindow *EnsureToastWindow()
+ImgToastWindow *EnsureToastWindow()
 {
 	if (!XPImgWindowInit()) {
 		return nullptr;
 	}
 	if (!gToastWindow) {
-		gToastWindow = std::make_unique<XRaasToastWindow>(
+		gToastWindow = std::make_unique<ImgToastWindow>(
 		    "X-RAAS2 Alerts", WindowAnchor::TopCenter());
 		gToastWindow->SetScreenAnchor(WindowAnchor::TopCenter(), 20, 14);
 		gToastWindow->SetAvoidTopMenuBar(true);
+		gToastWindow->SetAllowRightDragMove(true);
+		gToastWindow->SetAllowLeftDragHandle(true);
 		gToastWindow->SetVrPersistentIdle(true);
 
 		ImGui::ToastConfig &cfg = gToastWindow->GetConfig();
@@ -139,7 +81,7 @@ void toast_overlay_post(const char *title, const char *body,
     bool_t use_markdown, const char *action_hint, const char *dedupe_key,
     bool_t open_settings_on_click)
 {
-	XRaasToastWindow *win = EnsureToastWindow();
+	ImgToastWindow *win = EnsureToastWindow();
 	if (!win) {
 		return;
 	}
@@ -169,7 +111,6 @@ void toast_overlay_post(const char *title, const char *body,
 	}
 
 	win->Post(std::move(req));
-	win->RestoreUserPosIfSet();
 }
 
 void toast_overlay_clear(void)
