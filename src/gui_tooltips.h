@@ -32,9 +32,9 @@
 extern "C" {
 #endif
 
-#define	TIP_HDR(title)	"### " title "\n"
-#define	TIP_ON		"- <pill=#2e7d32>ON</pill> "
-#define	TIP_OFF		"- <pill=#607d8b>OFF</pill> "
+#define	TIP_HDR(title)	"**" title "**\n\n"
+#define	TIP_ON		"<pill=#2e7d32> ON </pill> "
+#define	TIP_OFF		"<pill=#607d8b>OFF</pill> "
 #define	MAN_REF(sect) \
 	"\n\n<small>_Refer to X-RAAS user manual, section_ `" sect "`.</small>"
 
@@ -371,9 +371,9 @@ static const char *max_takeoff_flap_tooltip =
 
 static const char *nd_alert_filter_tooltip =
     TIP_HDR("Visual Alert Severity Filter")
-    "- <badge=#1e5f99>ALL</badge> Show all alerts _(routine, non-routine, and caution)_.\n"
-    "- <badge=#b86e00>NON-R</badge> Show non-routine and caution alerts only.\n"
-    "- <badge=#c62828>CAUT</badge> Show caution alerts only."
+    "<badge=#1e5f99> ALL </badge> Show all alerts _(routine, non-routine, and caution)_.\n"
+    "<badge=#b86e00>NON-R</badge> Show non-routine and caution alerts only.\n"
+    "<badge=#c62828>CAUT</badge> Show caution alerts only."
     MAN_REF("5.1");
 
 static const char *nd_alert_overlay_font_tooltip =
