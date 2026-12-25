@@ -120,7 +120,7 @@ enum
 };
 
 #define MAIN_WINDOW_W 800
-#define MAIN_WINDOW_H 592
+#define MAIN_WINDOW_H 610
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
@@ -544,7 +544,7 @@ void SettingsWindow::buildInterface()
         const int chromeH = (act.measured_chrome_h > 0.0f)
                                 ? static_cast<int>(std::ceil(act.measured_chrome_h))
                                 : ((GetUnscaledChromeHeight() > 0) ? GetUnscaledChromeHeight() : 62);
-        const int reqMinH = chromeH + static_cast<int>(std::ceil(530.0f * targetZoom));
+        const int reqMinH = chromeH + static_cast<int>(std::ceil(548.0f * targetZoom));
         const float padX = ImGui::GetStyle().WindowPadding.x * 2.0f;
         const float chromeMinW = ImGui::CalcChromeMinWidth(mChromeConfig, &host) + padX;
         const int reqMinW = (std::max)(static_cast<int>(std::ceil(chromeMinW)),
@@ -632,10 +632,15 @@ void SettingsWindow::buildPreferencesContent()
 #else
     const float footerButtonRows = 3.0f;
 #endif
-    const float footerTextGap = std::round(18.0f * zoom);
+    const float footerTextGap = std::round(14.0f * zoom);
+    const float statusLineH = (config_status != NULL) ? lineH : 0.0f;
     const float footerHeight =
-        frameH * footerButtonRows + footerTextGap + lineH * 4.5f +
-        scaledItemSpY * 3.0f + 6.0f;
+        scaledItemSpY +
+        frameH * footerButtonRows +
+        footerTextGap + scaledItemSpY +
+        lineH * 3.0f +
+        statusLineH +
+        4.0f;
 
 #define SECTION_TILE(title)                                               \
     do                                                                    \
