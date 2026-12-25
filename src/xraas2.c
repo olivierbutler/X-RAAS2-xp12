@@ -2767,9 +2767,12 @@ XPluginStart(char *outName, char *outSig, char *outDesc)
 	/* cut off the trailing path component (our filename) */
 	if ((p = strrchr(plugindir, DIRSEP)) != NULL)
 		*p = '\0';
-	/* cut off an optional trailing '64' or '32' component */
+	/* cut off an optional trailing '64', '32', or '*_x64' component */
 	if ((p = strrchr(plugindir, DIRSEP)) != NULL) {
-		if (strcmp(p + 1, "64") == 0 || strcmp(p + 1, "32") == 0)
+		if (strcmp(p + 1, "64") == 0 || strcmp(p + 1, "32") == 0 ||
+		    strcmp(p + 1, "mac_x64") == 0 ||
+		    strcmp(p + 1, "win_x64") == 0 ||
+		    strcmp(p + 1, "lin_x64") == 0)
 			*p = '\0';
 	}
 
@@ -2823,6 +2826,7 @@ XPluginStart(char *outName, char *outSig, char *outDesc)
 PLUGIN_API void
 XPluginStop(void)
 {
+	gui_shutdown();
 	overrides_fini();
 	init_msg_sys_fini();
 	logMsg("Unloading X-RAAS2");

@@ -139,24 +139,9 @@ namespace ImGui {
 		// return if button pressed
 		return b;
 	}
-
-	IMGUI_API bool ButtonIcon(const char* label, const char* tooltip, bool rightAligned) {
-		// Setup colors for window sizing buttons
-		PushStyleColor(ImGuiCol_Text, LTIM_BTN_COL);                                         // very light gray
-		PushStyleColor(ImGuiCol_Button, IM_COL32_BLACK_TRANS);                               // transparent
-		PushStyleColor(ImGuiCol_ButtonHovered, GetColorU32(ImGuiCol_ScrollbarGrab));  // gray
-
-		if (rightAligned)
-			SetCursorPosX(GetWindowContentRegionMax().x - GetWidthIconBtn() - ImGui::GetStyle().ItemSpacing.x);
-
-		bool b = ButtonTooltip(label, tooltip);
-
-		// Restore colors
-		PopStyleColor(3);
-
-		return b;
-	}
 }
+
+ImFont* XPImgWindow::fontChinese = nullptr;
 
 XPImgWindow::XPImgWindow(WndMode _mode, WndStyle _style, WndRect _initPos) :
 	ImgWindow(_initPos.left(), _initPos.top(),
@@ -297,8 +282,8 @@ bool XPImgWindowInit() {
 	}
 
 
-	ImgWindow::fontChinese = ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull());
-	if (!ImgWindow::fontChinese) {
+	XPImgWindow::fontChinese = ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull());
+	if (!XPImgWindow::fontChinese) {
 	// if (!ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull())) {
 		logMsg( "%s %s", FATAL_COULD_NOT_LOAD_FONT, CN_WND_STANDARD_FONT);
 		return false;
@@ -330,5 +315,7 @@ bool XPImgWindowInit() {
 }
 
 void XPImgWindowCleanup() {
+	XPImgWindow::fontChinese = nullptr;
 	ImgWindow::sFontAtlas.reset();
+	ImgWindow::Shutdown();
 }

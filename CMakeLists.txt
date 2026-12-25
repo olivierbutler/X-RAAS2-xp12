@@ -6,21 +6,19 @@
 # 1.0 of the CDDL.
 #
 # A full copy of the text of the CDDL should have accompanied this
-# source.  A copy of the CDDL is also available via the Internet at
+# source.  A copy of the text of the CDDL is also available via the Internet at
 # http://www.illumos.org/license/CDDL.
 #
 # CDDL HEADER END
 
 # Copyright 2016 Saso Kiselkov. All rights reserved.
 
-if(COMMAND cmake_policy)
-	cmake_policy(SET CMP0003 NEW)
-endif(COMMAND cmake_policy)
+cmake_minimum_required(VERSION 3.10)
+project(xraas2 C CXX)
 
-IF( NOT CMAKE_BUILD_TYPE )
-	SET( CMAKE_BUILD_TYPE "RelWithDebInfo" )
-ENDIF()
+if(NOT CMAKE_BUILD_TYPE)
+	set(CMAKE_BUILD_TYPE "Release")
+endif()
 message(STATUS "Current build type is : ${CMAKE_BUILD_TYPE}")
 
 add_subdirectory(src)
-cmake_minimum_required(VERSION 2.8)

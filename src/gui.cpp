@@ -320,7 +320,7 @@ protected:
 
 SettingsWindow::SettingsWindow(WndMode _mode)
     : XPImgWindow(_mode, WND_STYLE_SOLID,
-                  WndRect(0, MAIN_WINDOW_W, MAIN_WINDOW_H, 0))
+                  WndRect(0, MAIN_WINDOW_H, MAIN_WINDOW_W, 0))
 {
     SetWindowTitle(XRAAS_MENU_NAME " Configuration");
     SetWindowResizingLimits(MAIN_WINDOW_W, MAIN_WINDOW_H, MAIN_WINDOW_W,
@@ -360,7 +360,7 @@ bool_t SettingsWindow::comboList(comboList_t *list)
     comboList_t_ combo_previous = list->combo_list[list->selected];
     if (combo_previous.use_chinese)
     {
-        ImGui::PushFont(ImgWindow::fontChinese);
+        ImGui::PushFont(XPImgWindow::fontChinese);
     }
 
     bool_t lang_combo = ImGui::BeginCombo(list->name, combo_previous.string, 0);
@@ -375,7 +375,7 @@ bool_t SettingsWindow::comboList(comboList_t *list)
             int is_selected = (i == list->selected);
             if (list->combo_list[i].use_chinese)
             {
-                ImGui::PushFont(ImgWindow::fontChinese);
+                ImGui::PushFont(XPImgWindow::fontChinese);
             }
             if (ImGui::Selectable(list->combo_list[i].string, is_selected))
             {
@@ -1126,6 +1126,16 @@ void gui_fini(void)
     destroy_setup_window();
     unregister_commands();
     gui_inited = B_FALSE;
+}
+
+void gui_shutdown(void)
+{
+    destroy_setup_window();
+    if (imgui_initied)
+    {
+        XPImgWindowCleanup();
+        imgui_initied = B_FALSE;
+    }
 }
 
 void gui_update(void)

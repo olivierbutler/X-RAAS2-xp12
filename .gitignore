@@ -2,5 +2,9 @@ X-RAAS2*/
 build_release_ob
 X-RAAS2_v*.zip
 64/
+mac_x64/
+win_x64/
+lin_x64/
+build/
 output/
 build_xpl_ob.sh

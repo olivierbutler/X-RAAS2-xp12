@@ -46,6 +46,7 @@ INCLUDEPATH += ../src/font
 INCLUDEPATH += ../src
 
 QMAKE_CFLAGS += -std=c11 -g -W -Wall -Wextra  -fvisibility=hidden
+QMAKE_CXXFLAGS += -std=c++17
 contains(noerrors, 0) {
 	QMAKE_CFLAGS += -Werror
 }
@@ -65,6 +66,7 @@ DEFINES += _GNU_SOURCE DEBUG _FILE_OFFSET_BITS=64 _USE_MATH_DEFINES
 
 # Latest X-Plane APIs. No legacy support needed.
 DEFINES += XPLM200 XPLM210 XPLM300 XPLM301 XPLM303 XPLM400 XPLM411 XPLM420
+DEFINES += IMGWINDOW_USE_PANEL_GRAPHICS=1
 
 DEFINES += \
     XRAAS2_BUILD_VERSION=\'\"$$system("git describe --abbrev=0 --tags")\"\'
@@ -118,8 +120,9 @@ macx {
     LIBS += -framework XPLM -framework XPWidgets
     LIBS += -framework OpenGL -framework OpenAL
     LIBS += -framework CoreAudio -framework AudioUnit -framework CoreFoundation
+    LIBS += -framework ApplicationServices
     LIBS += -lc++  # Link C++ standard library for macOS
-    QMAKE_MACOSX_DEPLOYMENT_TARGET=11.0
+    QMAKE_MACOSX_DEPLOYMENT_TARGET=12.0
 }
 
 macx-clang {
@@ -129,6 +132,9 @@ macx-clang {
     LIBS += $$system("$$[LIBACFUTILS]/pkg-config-deps mac-64 --static-openal --libs")
 }
 
-HEADERS += ../src/*.h ../api/c/XRAAS_ND_msg_decode.h ../src/ImgWindow/*.h ../src/imgui/*.h ../src/font/*.h ../src/font/*.inc
+HEADERS += ../src/*.h ../api/c/XRAAS_ND_msg_decode.h \
+    ../src/ImgWindow/ImgWindow.h ../src/ImgWindow/ImgFontAtlas.h ../src/ImgWindow/SystemGL.h \
+    ../src/imgui/*.h ../src/font/*.h ../src/font/*.inc
 SOURCES += ../src/*.c ../api/c/XRAAS_ND_msg_decode.c
-SOURCES += ../src/*.cpp ../src/ImgWindow/*.cpp ../src/imgui/*.cpp
+SOURCES += ../src/*.cpp ../src/ImgWindow/ImgWindow.cpp ../src/ImgWindow/ImgFontAtlas.cpp \
+    ../src/imgui/imgui.cpp ../src/imgui/imgui_draw.cpp ../src/imgui/imgui_tables.cpp ../src/imgui/imgui_widgets.cpp
