@@ -24,9 +24,9 @@
 #define XPImgWindow_h
 
 //#include "utilities.h"
-#include "font/fa-solid-900.inc"
 #include "font/IconsFontAwesome5.h"
 #include "ImgWindow.h"
+#include "contrib/imgee.h"
 //#include "data_ref_access.h"
 #include <XPLMUtilities.h>
 #include <XPLMDataAccess.h>
@@ -205,7 +205,8 @@ inline XPLMWindowDecoration toDeco(WndStyle _s)
 
 inline XPLMWindowLayer toLayer(WndStyle _s)
 {
-    return _s == WND_STYLE_HUD ? xplm_WindowLayerFlightOverlay : xplm_WindowLayerFloatingWindows;
+    (void)_s;
+    return xplm_WindowLayerFloatingWindows;
 }
 
 class XPImgWindow : public ImgWindow

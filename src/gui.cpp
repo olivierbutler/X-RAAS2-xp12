@@ -121,7 +121,6 @@ enum
 #define BUTTON_WIDTH 250
 
 #define ROUNDED 8.0f
-#define TOOLTIP_BG_COLOR ImVec4(0.2f, 0.3f, 0.8f, 1.0f)
 #define ERROR_COLOR ImVec4(1.0f, 0.0f, 0.0f, 1.0f)
 #define SUCCESS_COLOR ImVec4(0.0f, 1.0f, 0.0f, 1.0f)
 #define LINE_COLOR IM_COL32(255, 255, 255, 255)
@@ -428,16 +427,9 @@ bool SettingsWindow::CenterButton(const char *text)
 
 void SettingsWindow::Tooltip(const char *tip)
 {
-    // do the tooltip
-    if (tip && ImGui::IsItemHovered())
+    if (tip && tip[0] != '\0')
     {
-        ImGui::PushStyleColor(ImGuiCol_PopupBg, TOOLTIP_BG_COLOR);
-        ImGui::BeginTooltip();
-        ImGui::PushTextWrapPos(300);
-        ImGui::TextUnformatted(tip);
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
-        ImGui::PopStyleColor();
+        ImGui::TimedTooltip::Text("%s", tip);
     }
 }
 void SettingsWindow::buildInterface()
@@ -472,21 +464,33 @@ void SettingsWindow::buildInterface()
 #define STRINGIFY(x) STRINGIFY2(x)
 #define STRINGIFY2(x) #x
 
-#define CHECK_BOX(var, label, tool_tip) \
-    ImGui::TableNextRow();              \
-    ImGui::TableNextColumn();           \
-    ImGui::Text("%s", label);           \
-    Tooltip(tool_tip);                  \
-    ImGui::TableNextColumn();           \
-    ImGui::Checkbox("##_" STRINGIFY(__LINE__), (bool *)&config.var)
+#define CHECK_BOX(var, label, tool_tip)                                \
+    do                                                                 \
+    {                                                                  \
+        ImGui::TableNextRow();                                         \
+        ImGui::TableNextColumn();                                      \
+        ImGui::Text("%s", label);                                      \
+        Tooltip(tool_tip);                                             \
+        ImGui::TableNextColumn();                                      \
+        bool _val = (config.var != B_FALSE);                           \
+        if (ImGui::Checkbox("##_" STRINGIFY(__LINE__), &_val))         \
+            config.var = _val ? B_TRUE : B_FALSE;                      \
+        Tooltip(tool_tip);                                             \
+    } while (0)
 
-#define CHECK_BOX_MONITOR(var, label, tool_tip) \
-    ImGui::TableNextRow();                      \
-    ImGui::TableNextColumn();                   \
-    ImGui::Text("%s", label + 2);               \
-    Tooltip(tool_tip);                          \
-    ImGui::TableNextColumn();                   \
-    ImGui::Checkbox(label, (bool *)&config.var)
+#define CHECK_BOX_MONITOR(var, label, tool_tip)                        \
+    do                                                                 \
+    {                                                                  \
+        ImGui::TableNextRow();                                         \
+        ImGui::TableNextColumn();                                      \
+        ImGui::Text("%s", label + 2);                                  \
+        Tooltip(tool_tip);                                             \
+        ImGui::TableNextColumn();                                      \
+        bool _val = (config.var != B_FALSE);                           \
+        if (ImGui::Checkbox(label, &_val))                             \
+            config.var = _val ? B_TRUE : B_FALSE;                      \
+        Tooltip(tool_tip);                                             \
+    } while (0)
 
 #define COMBO_LIST(list, var, label, tool_tip)   \
     do                                           \
@@ -499,6 +503,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();                \
         ImGui::SetNextItemWidth(combowithWidth); \
         comboList(&list);                        \
+        Tooltip(tool_tip);                       \
         config.var = list.selected;              \
     } while (0)
 
@@ -513,6 +518,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();                                                 \
         ImGui::SetNextItemWidth(combowithWidth);                                  \
         ImGui::SliderFloat("##" #var, &temp, min, max, format);                   \
+        Tooltip(tool_tip);                                                        \
         ImGui::SameLine();                                                        \
         ImGui::TextUnformatted(suffixe);                                          \
         config.var = temp / multiplier;                                           \
@@ -527,6 +533,7 @@ void SettingsWindow::buildInterface()
     ImGui::SetNextItemWidth(combowithWidth);                               \
     ImGui::PushID(label);                                                  \
     ImGui::InputInt(suffix, &config.var, step, step_fast);                 \
+    Tooltip(tool_tip);                                                     \
     ImGui::PopID();                                                        \
     if (config.var > max)                                                  \
         config.var = max;                                                  \
@@ -543,6 +550,7 @@ void SettingsWindow::buildInterface()
     ImGui::SetNextItemWidth(combowithWidth);                                 \
     ImGui::PushID(label);                                                    \
     ImGui::InputFloat(suffix, &config.var, step, step_fast, format);         \
+    Tooltip(tool_tip);                                                       \
     ImGui::PopID();                                                          \
     if (config.var > max)                                                    \
         config.var = max;                                                    \
@@ -559,6 +567,7 @@ void SettingsWindow::buildInterface()
     ImGui::SetNextItemWidth(combowithWidth);                                  \
     ImGui::PushID(label);                                                     \
     ImGui::InputDouble(suffix, &config.var, step, step_fast, format);         \
+    Tooltip(tool_tip);                                                        \
     ImGui::PopID();                                                           \
     if (config.var > max)                                                     \
         config.var = max;                                                     \
@@ -574,6 +583,7 @@ void SettingsWindow::buildInterface()
     ImGui::SetNextItemWidth(combowithWidth);                    \
     ImGui::PushID(label);                                       \
     ImGui::InputText("", config.var, IM_ARRAYSIZE(config.var)); \
+    Tooltip(tool_tip);                                          \
     ImGui::PopID();
 
     // Begin the tab bar

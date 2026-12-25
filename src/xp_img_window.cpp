@@ -94,13 +94,9 @@ namespace ImGui {
 		if (colFg != IM_COL32(1, 1, 1, 0))
 			PopStyleColor();
 
-		// do the tooltip
-		if (tip && IsItemHovered()) {
-			ImGui::BeginTooltip();
-			ImGui::PushTextWrapPos(300);
-			ImGui::TextUnformatted(tip);
-			ImGui::PopTextWrapPos();
-			ImGui::EndTooltip();
+		// do the tooltip (ImGee TimedTooltip)
+		if (tip && tip[0] != '\0') {
+			ImGui::TimedTooltip::Text("%s", tip);
 		}
 
 		// return if button pressed
@@ -127,13 +123,9 @@ namespace ImGui {
 		if (colFg != IM_COL32(1, 1, 1, 0))
 			PopStyleColor();
 
-		// do the tooltip
-		if (tip && IsItemHovered()) {
-			ImGui::BeginTooltip();
-			ImGui::PushTextWrapPos(300);
-			ImGui::TextUnformatted(tip);
-			ImGui::PopTextWrapPos();
-			ImGui::EndTooltip();
+		// do the tooltip (ImGee TimedTooltip)
+		if (tip && tip[0] != '\0') {
+			ImGui::TimedTooltip::Text("%s", tip);
 		}
 
 		// return if button pressed
@@ -146,7 +138,7 @@ ImFont* XPImgWindow::fontChinese = nullptr;
 XPImgWindow::XPImgWindow(WndMode _mode, WndStyle _style, WndRect _initPos) :
 	ImgWindow(_initPos.left(), _initPos.top(),
 		_initPos.right(), _initPos.bottom(),
-		toDeco(_style), toLayer(_style)),
+		toDeco(_style), toLayer(_style), true),
 	wndStyle(_style),
 	rectFloat(_initPos),
 	mIsVREnabled("sim/graphics/VR/enabled") {
@@ -272,49 +264,56 @@ float XPImgWindow::cbChangeWndMode(float, float, int, void* inRefcon) {
 }
 
 bool XPImgWindowInit() {
-		if (!ImgWindow::sFontAtlas)
-			ImgWindow::sFontAtlas = std::make_shared<ImgFontAtlas>();
+	if (!ImgWindow::sFontAtlas)
+		ImgWindow::sFontAtlas = std::make_shared<ImgFontAtlas>();
 
-	
-	if (!ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesCyrillic())) {
-		logMsg( "%s %s", FATAL_COULD_NOT_LOAD_FONT, WND_STANDARD_FONT);
+#if defined(IMGUI_VERSION_NUM) && (IMGUI_VERSION_NUM >= 19200)
+	// ImGui v1.92+ rasterizes glyphs on demand, avoiding massive upfront atlas bakes
+	// for Cyrillic/CJK/FontAwesome glyph catalogs.
+	const ImWchar* latinRanges = nullptr;
+	const ImWchar* chineseRanges = nullptr;
+#else
+	const ImWchar* latinRanges = ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesCyrillic();
+	const ImWchar* chineseRanges = ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull();
+#endif
+
+	ImFont* baseFont = ImgWindow::sFontAtlas->AddFontFromFileTTF(
+		(GetXPlanePath() + WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr, latinRanges);
+	if (!baseFont) {
+		logMsg("%s %s", FATAL_COULD_NOT_LOAD_FONT, WND_STANDARD_FONT);
 		return false;
 	}
 
+#if defined(IMGWINDOW_ENABLE_FONTAWESOME)
+	// Merge full FontAwesome 5 Solid catalog with automatic -2px optical sizing
+	if (!ImgWindow::sFontAtlas->MergeFontAwesome(baseFont)) {
+		logMsg("%s", WARN_NOT_LOADED_ICON_FONT);
+	}
+#endif
 
-	XPImgWindow::fontChinese = ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull());
+	XPImgWindow::fontChinese = ImgWindow::sFontAtlas->AddFontFromFileTTF(
+		(GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr, chineseRanges);
 	if (!XPImgWindow::fontChinese) {
-	// if (!ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull())) {
-		logMsg( "%s %s", FATAL_COULD_NOT_LOAD_FONT, CN_WND_STANDARD_FONT);
+		logMsg("%s %s", FATAL_COULD_NOT_LOAD_FONT, CN_WND_STANDARD_FONT);
 		return false;
 	}
 
-	ImFontConfig config;
-	config.MergeMode = true;
-
-	static ImVector<ImWchar> icon_ranges;
-	ImFontGlyphRangesBuilder builder;
-	builder.AddText(ICON_FA_QUESTION_CIRCLE);
-	builder.AddText(ICON_FA_HEADSET);
-	builder.AddText(ICON_FA_INFO);
-
- 
-	builder.BuildRanges(&icon_ranges);
-
-	if (!ImgWindow::sFontAtlas->AddFontFromMemoryCompressedTTF(
-		fa_solid_900_compressed_data,
-		fa_solid_900_compressed_size,
-		WND_FONT_SIZE,
-		&config,
-		icon_ranges.Data)) {
-		logMsg( "%s", WARN_NOT_LOADED_ICON_FONT);
+#if defined(IMGWINDOW_ENABLE_FONTAWESOME)
+	// Also merge FontAwesome (-2px optical sizing) into the Chinese font face
+	if (!ImgWindow::sFontAtlas->MergeFontAwesome(XPImgWindow::fontChinese)) {
+		logMsg("%s", WARN_NOT_LOADED_ICON_FONT);
 	}
- 
+#endif
 
 	return true;
 }
 
 void XPImgWindowCleanup() {
+#if defined(IMGUI_VERSION_NUM) && (IMGUI_VERSION_NUM >= 19200)
+	if (ImGui::GetCurrentContext() != nullptr) {
+		ImGui::GetIO().Fonts = nullptr;
+	}
+#endif
 	XPImgWindow::fontChinese = nullptr;
 	ImgWindow::sFontAtlas.reset();
 	ImgWindow::Shutdown();
