@@ -34,7 +34,7 @@
 #define WND_STANDARD_FONT "Resources/fonts/DejaVuSans.ttf"
 #define CN_WND_STANDARD_FONT "Resources/fonts/NotoSansCJK-SC-Regular.otf"
 
-constexpr int WND_FONT_SIZE = 14;
+constexpr int WND_FONT_SIZE = 15;
 constexpr ImU32 DEF_WND_BG_COL = IM_COL32(15, 15, 15, 240);
 
 namespace ImGui
@@ -195,12 +195,15 @@ enum WndStyle
 {
     WND_STYLE_NONE = 0, ///< unknown, not yet set style
     WND_STYLE_SOLID,    ///< solid window like settings
-    WND_STYLE_HUD,      ///< HUD-like window, transparent, lower layer in wnd-hierarchie
+    WND_STYLE_HUD,      ///< HUD-like self-decorated floating window
+    WND_STYLE_CHROME,   ///< self-decorated resizable window (ImGee WindowChrome)
 };
 
 inline XPLMWindowDecoration toDeco(WndStyle _s)
 {
-    return _s == WND_STYLE_HUD ? /*xplm_WindowDecorationSelfDecoratedResizable*/ xplm_WindowDecorationSelfDecorated : xplm_WindowDecorationRoundRectangle;
+    if (_s == WND_STYLE_CHROME)
+        return xplm_WindowDecorationSelfDecoratedResizable;
+    return _s == WND_STYLE_HUD ? xplm_WindowDecorationSelfDecorated : xplm_WindowDecorationRoundRectangle;
 }
 
 inline XPLMWindowLayer toLayer(WndStyle _s)

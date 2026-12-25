@@ -23,6 +23,8 @@
  * Copyright 2017 Saso Kiselkov. All rights reserved.
  */
 
+#include <algorithm>
+#include <cmath>
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
@@ -47,6 +49,7 @@
 #include "xraas_cfg.h"
 
 #include "xp_img_window.h"
+#include "contrib/ImgWindowChrome.h"
 
 #include "gui.h"
 #include "gui_tooltips.h"
@@ -81,8 +84,8 @@
     "X-RAAS is open-source software. See COPYING for " \
     "more information."
 #define TOOLTIP_HINT                                   \
-    "Hint: hover your mouse cursor over any label to " \
-    "show a short description of what it does."
+    "Hint: hover or click any label for styled help; " \
+    "use the top bar to zoom, theme, or pop out."
 
 const char *save_airline = "> SAVE airline configuration";
 const char *save_aircraft = "> SAVE aircraft configuration";
@@ -115,9 +118,8 @@ enum
     RECREATE_CACHE_CMD
 };
 
-#define MAIN_WINDOW_W 800
-#define MAIN_WINDOW_H 700
-#define TABS_HEIGHT 450
+#define MAIN_WINDOW_W 820
+#define MAIN_WINDOW_H 680
 #define BUTTON_WIDTH 250
 
 #define ROUNDED 8.0f
@@ -292,6 +294,12 @@ comboList_t_ nd_alert_filter_list_[] = {
 comboList_t nd_alert_filter_list = {nd_alert_filter_list_, IM_ARRAYSIZE(nd_alert_filter_list_),
                                     "##nd_alert_filter", 0};
 
+static ImGui::WindowChromeState &prefs_chrome_state()
+{
+    static ImGui::WindowChromeState s_state;
+    return s_state;
+}
+
 class SettingsWindow : public XPImgWindow
 {
 public:
@@ -300,7 +308,8 @@ public:
     void CenterText(const char *text);
     bool CenterButton(const char *text);
     void Tooltip(const char *tip);
-    bool_t comboList(comboList_t *list);
+    void LabelWithTooltip(const char *label, const char *tip);
+    bool_t comboList(comboList_t *list, const char *tip = nullptr);
     bool_t save_disabled;
 
     ~SettingsWindow() {}
@@ -308,22 +317,45 @@ public:
     bool_t getIsDestroy(void) { return is_destroy; }
 
 private:
+    ImGui::WindowChromeConfig mChromeConfig;
+    bool mChromeThemeApplied = false;
     bool_t is_destroy;
     xraas_state_config_t config;
     void LoadConfig(void);
     void comboList_free(comboList_t *list);
+    void buildPreferencesContent();
 
 protected:
+    ImGuiWindowFlags_ beforeBegin() override;
     void buildInterface() override;
 };
 
 SettingsWindow::SettingsWindow(WndMode _mode)
-    : XPImgWindow(_mode, WND_STYLE_SOLID,
+    : XPImgWindow(_mode, WND_STYLE_CHROME,
                   WndRect(0, MAIN_WINDOW_H, MAIN_WINDOW_W, 0))
 {
     SetWindowTitle(XRAAS_MENU_NAME " Configuration");
-    SetWindowResizingLimits(MAIN_WINDOW_W, MAIN_WINDOW_H, MAIN_WINDOW_W,
-                            MAIN_WINDOW_H);
+    SetWindowResizingLimits(560, 460, 1600, 1100);
+    mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
+    mChromeConfig.tier = ImGui::WindowChromeTier::Panel;
+    mChromeConfig.width_policy = ImGui::WindowChromeWidthPolicy::AdaptiveCollapse;
+    mChromeConfig.enable_row1 = true;
+    mChromeConfig.enable_close_button = true;
+    mChromeConfig.enable_popout_button = true;
+    mChromeConfig.enable_zoom = true;
+    mChromeConfig.enable_fit = true;
+    mChromeConfig.enable_theme = true;
+    mChromeConfig.enable_glass = true;
+    mChromeConfig.enable_opacity = true;
+    mChromeConfig.enable_cursor_toggle = true;
+
+    ImGui::WindowChromeState &chrome = prefs_chrome_state();
+    SetImgCursorHandling(chrome.dynamic_cursors);
+    SetCurrentZoomScale(chrome.GetZoom());
+    if (std::fabs(chrome.GetZoom() - 1.0f) > 0.0005f)
+    {
+        ScaleWindowGeometry(1.0f, chrome.GetZoom());
+    }
     LoadConfig();
 }
 
@@ -353,35 +385,67 @@ void SettingsWindow::comboList_free(comboList_t *list)
     list->list_size = 0;
 }
 
-bool_t SettingsWindow::comboList(comboList_t *list)
+bool_t SettingsWindow::comboList(comboList_t *list, const char *tip)
 {
     bool_t is_changed = B_FALSE;
+    if (!list || !list->combo_list || list->list_size <= 0)
+        return B_FALSE;
+    if (list->selected < 0 || list->selected >= list->list_size)
+        list->selected = 0;
+
     comboList_t_ combo_previous = list->combo_list[list->selected];
-    if (combo_previous.use_chinese)
+    if (combo_previous.use_chinese && XPImgWindow::fontChinese)
     {
-        ImGui::PushFont(XPImgWindow::fontChinese);
+        ImGui::PushFont(XPImgWindow::fontChinese, 0.0f);
     }
 
     bool_t lang_combo = ImGui::BeginCombo(list->name, combo_previous.string, 0);
-    if (combo_previous.use_chinese)
+    if (combo_previous.use_chinese && XPImgWindow::fontChinese)
     {
         ImGui::PopFont();
     }
-    if (lang_combo)
+    if (!lang_combo)
     {
+        if (ImGui::CycleItemOnMouseWheel(&list->selected, list->list_size, false, true))
+        {
+            is_changed = B_TRUE;
+        }
+        Tooltip(tip);
+    }
+    else
+    {
+        ImGui::SetWindowFontScale(prefs_chrome_state().GetZoom());
+        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+        {
+            float wheel = ImGui::GetMouseWheelV(true);
+            if (wheel != 0.0f && list->list_size > 1)
+            {
+                int step = (wheel < 0.0f) ? 1 : -1;
+                int next = list->selected + step;
+                if (next < 0)
+                    next = 0;
+                if (next >= list->list_size)
+                    next = list->list_size - 1;
+                if (next != list->selected)
+                {
+                    list->selected = next;
+                    is_changed = B_TRUE;
+                }
+            }
+        }
         for (int i = 0; i < list->list_size; i++)
         {
-            int is_selected = (i == list->selected);
-            if (list->combo_list[i].use_chinese)
+            bool is_selected = (i == list->selected);
+            if (list->combo_list[i].use_chinese && XPImgWindow::fontChinese)
             {
-                ImGui::PushFont(XPImgWindow::fontChinese);
+                ImGui::PushFont(XPImgWindow::fontChinese, 0.0f);
             }
-            if (ImGui::Selectable(list->combo_list[i].string, is_selected))
+            if (ImGui::SelectableLink(list->combo_list[i].string, is_selected))
             {
                 is_changed = (list->selected != i);
                 list->selected = i;
             }
-            if (list->combo_list[i].use_chinese)
+            if (list->combo_list[i].use_chinese && XPImgWindow::fontChinese)
             {
                 ImGui::PopFont();
             }
@@ -397,47 +461,107 @@ bool_t SettingsWindow::comboList(comboList_t *list)
 
 void SettingsWindow::CenterText(const char *text)
 {
-    ImVec2 windowSize = ImGui::GetWindowSize();
+    ImVec2 avail = ImGui::GetContentRegionAvail();
     ImVec2 textSize = ImGui::CalcTextSize(text);
 
-    // Calculate horizontal position to center the text
-    float textPosX = (windowSize.x - textSize.x) * 0.5f;
-
-    // Make sure it doesn't go out of bounds
+    float textPosX = ImGui::GetCursorPosX() + (avail.x - textSize.x) * 0.5f;
     if (textPosX > 0.0f)
         ImGui::SetCursorPosX(textPosX);
 
-    ImGui::Text("%s", text);
+    ImGui::TextUnformatted(text);
 }
 
 bool SettingsWindow::CenterButton(const char *text)
 {
-    ImVec2 windowSize = ImGui::GetWindowSize();
+    ImVec2 avail = ImGui::GetContentRegionAvail();
     ImVec2 textSize = ImGui::CalcTextSize(text);
+    float btnW = textSize.x + ImGui::GetStyle().FramePadding.x * 2.0f;
 
-    // Calculate horizontal position to center the text
-    float textPosX = (windowSize.x - textSize.x) * 0.5f;
+    float btnPosX = ImGui::GetCursorPosX() + (avail.x - btnW) * 0.5f;
+    if (btnPosX > 0.0f)
+        ImGui::SetCursorPosX(btnPosX);
 
-    // Make sure it doesn't go out of bounds
-    if (textPosX > 0.0f)
-        ImGui::SetCursorPosX(textPosX);
-
-    return ImGui::Button(text);
+    return ImGui::ButtonLink(text);
 }
 
 void SettingsWindow::Tooltip(const char *tip)
 {
     if (tip && tip[0] != '\0')
     {
-        ImGui::TimedTooltip::Text("%s", tip);
+        ImGui::TimedTooltip::Markdown::Text("%s", tip);
     }
 }
+
+void SettingsWindow::LabelWithTooltip(const char *label, const char *tip)
+{
+    if (tip && tip[0] != '\0')
+    {
+        ImGui::TextLink(label);
+        Tooltip(tip);
+    }
+    else
+    {
+        ImGui::TextUnformatted(label);
+    }
+}
+
+ImGuiWindowFlags_ SettingsWindow::beforeBegin()
+{
+    ImGui::WindowChromeState &chrome = prefs_chrome_state();
+    if (!mChromeThemeApplied)
+    {
+        ImGui::ApplyWindowChromeTheme(chrome.theme_index);
+        mChromeThemeApplied = true;
+    }
+    const ImGui::WindowChromeHost host =
+        ImgWindowChrome::MakeHost(*this, IsResizableDecoration(), true,
+                                  WindowAnchor::TopLeft(), 0.0f);
+    ImgWindowChrome::ApplyWindowBgAlpha(host, chrome);
+    return static_cast<ImGuiWindowFlags_>(ImGuiWindowFlags_NoScrollbar |
+                                          ImGuiWindowFlags_NoScrollWithMouse);
+}
+
 void SettingsWindow::buildInterface()
 {
+    ImGui::WindowChromeState &chrome = prefs_chrome_state();
+    mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
+    const ImGui::WindowChromeHost host =
+        ImgWindowChrome::MakeHost(*this, IsResizableDecoration(), true,
+                                  WindowAnchor::TopLeft(), 0.0f);
 
+    ImGui::DrawWindowChromeBackdrop(host, chrome);
+    const ImGui::WindowChromeActions act =
+        ImGui::DrawWindowChromeBar(mChromeConfig, host, chrome);
+    ImgWindowChrome::ApplyActions(*this, mChromeConfig, host, chrome, act, true,
+                                  false);
+
+    if (ImGui::BeginZoomedViewport("##xraas_prefs_body", chrome.viewport,
+                                   ImVec2(0.0f, 0.0f), ImGuiWindowFlags_None))
+    {
+        buildPreferencesContent();
+    }
+    ImGui::EndZoomedViewport(chrome.viewport);
+
+    if (act.close_requested)
+    {
+        SetVisible(false);
+    }
+}
+
+void SettingsWindow::buildPreferencesContent()
+{
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ROUNDED);
-    float tableWidth = ImGui::GetContentRegionAvail().x;
-    float combowithWidth = tableWidth * 0.25f;
+    const float zoom = prefs_chrome_state().GetZoom();
+    const float lineH = ImGui::GetTextLineHeightWithSpacing();
+    const float frameH = ImGui::GetFrameHeightWithSpacing();
+#ifdef XRAAS_IS_EMBEDDED
+    const float footerButtonRows = 2.0f;
+#else
+    const float footerButtonRows = 3.0f;
+#endif
+    const float footerHeight =
+        frameH * footerButtonRows + lineH * 5.0f +
+        ImGui::GetStyle().ItemSpacing.y * 3.0f + 8.0f;
 
 #define SECTION_TILE(title)                                               \
     do                                                                    \
@@ -469,11 +593,10 @@ void SettingsWindow::buildInterface()
     {                                                                  \
         ImGui::TableNextRow();                                         \
         ImGui::TableNextColumn();                                      \
-        ImGui::Text("%s", label);                                      \
-        Tooltip(tool_tip);                                             \
+        LabelWithTooltip(label, tool_tip);                             \
         ImGui::TableNextColumn();                                      \
         bool _val = (config.var != B_FALSE);                           \
-        if (ImGui::Checkbox("##_" STRINGIFY(__LINE__), &_val))         \
+        if (ImGui::MouseWheelCheckbox("##_" STRINGIFY(__LINE__), &_val)) \
             config.var = _val ? B_TRUE : B_FALSE;                      \
         Tooltip(tool_tip);                                             \
     } while (0)
@@ -483,11 +606,10 @@ void SettingsWindow::buildInterface()
     {                                                                  \
         ImGui::TableNextRow();                                         \
         ImGui::TableNextColumn();                                      \
-        ImGui::Text("%s", label + 2);                                  \
-        Tooltip(tool_tip);                                             \
+        LabelWithTooltip(label + 2, tool_tip);                         \
         ImGui::TableNextColumn();                                      \
         bool _val = (config.var != B_FALSE);                           \
-        if (ImGui::Checkbox(label, &_val))                             \
+        if (ImGui::MouseWheelCheckbox(label, &_val))                   \
             config.var = _val ? B_TRUE : B_FALSE;                      \
         Tooltip(tool_tip);                                             \
     } while (0)
@@ -498,12 +620,10 @@ void SettingsWindow::buildInterface()
         list.selected = config.var;              \
         ImGui::TableNextRow();                   \
         ImGui::TableNextColumn();                \
-        ImGui::Text("%s", label);                \
-        Tooltip(tool_tip);                       \
+        LabelWithTooltip(label, tool_tip);       \
         ImGui::TableNextColumn();                \
         ImGui::SetNextItemWidth(combowithWidth); \
-        comboList(&list);                        \
-        Tooltip(tool_tip);                       \
+        comboList(&list, tool_tip);              \
         config.var = list.selected;              \
     } while (0)
 
@@ -513,11 +633,11 @@ void SettingsWindow::buildInterface()
         float temp = config.var * multiplier;                                     \
         ImGui::TableNextRow();                                                    \
         ImGui::TableNextColumn();                                                 \
-        ImGui::Text("%s", label);                                                 \
-        Tooltip(tool_tip);                                                        \
+        LabelWithTooltip(label, tool_tip);                                        \
         ImGui::TableNextColumn();                                                 \
         ImGui::SetNextItemWidth(combowithWidth);                                  \
-        ImGui::SliderFloat("##" #var, &temp, min, max, format);                   \
+        ImGui::MouseWheelSlider("##" #var, &temp, static_cast<float>(min),        \
+                                static_cast<float>(max), format);                 \
         Tooltip(tool_tip);                                                        \
         ImGui::SameLine();                                                        \
         ImGui::TextUnformatted(suffixe);                                          \
@@ -525,78 +645,97 @@ void SettingsWindow::buildInterface()
     } while (0)
 
 #define INPUT_INT(var, label, tool_tip, suffix, step, step_fast, min, max) \
-    ImGui::TableNextRow();                                                 \
-    ImGui::TableNextColumn();                                              \
-    ImGui::Text("%s", label);                                              \
-    Tooltip(tool_tip);                                                     \
-    ImGui::TableNextColumn();                                              \
-    ImGui::SetNextItemWidth(combowithWidth);                               \
-    ImGui::PushID(label);                                                  \
-    ImGui::InputInt(suffix, &config.var, step, step_fast);                 \
-    Tooltip(tool_tip);                                                     \
-    ImGui::PopID();                                                        \
-    if (config.var > max)                                                  \
-        config.var = max;                                                  \
-    if (config.var < min)                                                  \
-        config.var = min;
+    do                                                                     \
+    {                                                                      \
+        ImGui::TableNextRow();                                             \
+        ImGui::TableNextColumn();                                          \
+        LabelWithTooltip(label, tool_tip);                                 \
+        ImGui::TableNextColumn();                                          \
+        ImGui::SetNextItemWidth(combowithWidth);                           \
+        ImGui::PushID(label);                                              \
+        ImGui::InputInt(suffix, &config.var, step, step_fast);             \
+        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);               \
+        Tooltip(tool_tip);                                                 \
+        ImGui::PopID();                                                    \
+        if (config.var > max)                                              \
+            config.var = max;                                              \
+        if (config.var < min)                                              \
+            config.var = min;                                              \
+    } while (0)
 
 #define INPUT_FLOAT(var, label, tool_tip, suffix, step, step_fast, min, max, \
                     format)                                                  \
-    ImGui::TableNextRow();                                                   \
-    ImGui::TableNextColumn();                                                \
-    ImGui::Text("%s", label);                                                \
-    Tooltip(tool_tip);                                                       \
-    ImGui::TableNextColumn();                                                \
-    ImGui::SetNextItemWidth(combowithWidth);                                 \
-    ImGui::PushID(label);                                                    \
-    ImGui::InputFloat(suffix, &config.var, step, step_fast, format);         \
-    Tooltip(tool_tip);                                                       \
-    ImGui::PopID();                                                          \
-    if (config.var > max)                                                    \
-        config.var = max;                                                    \
-    if (config.var < min)                                                    \
-        config.var = min;
+    do                                                                       \
+    {                                                                        \
+        ImGui::TableNextRow();                                               \
+        ImGui::TableNextColumn();                                            \
+        LabelWithTooltip(label, tool_tip);                                   \
+        ImGui::TableNextColumn();                                            \
+        ImGui::SetNextItemWidth(combowithWidth);                             \
+        ImGui::PushID(label);                                                \
+        ImGui::InputFloat(suffix, &config.var, step, step_fast, format);     \
+        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                 \
+        Tooltip(tool_tip);                                                   \
+        ImGui::PopID();                                                      \
+        if (config.var > max)                                                \
+            config.var = max;                                                \
+        if (config.var < min)                                                \
+            config.var = min;                                                \
+    } while (0)
 
 #define INPUT_DOUBLE(var, label, tool_tip, suffix, step, step_fast, min, max, \
                      format)                                                  \
-    ImGui::TableNextRow();                                                    \
-    ImGui::TableNextColumn();                                                 \
-    ImGui::Text("%s", label);                                                 \
-    Tooltip(tool_tip);                                                        \
-    ImGui::TableNextColumn();                                                 \
-    ImGui::SetNextItemWidth(combowithWidth);                                  \
-    ImGui::PushID(label);                                                     \
-    ImGui::InputDouble(suffix, &config.var, step, step_fast, format);         \
-    Tooltip(tool_tip);                                                        \
-    ImGui::PopID();                                                           \
-    if (config.var > max)                                                     \
-        config.var = max;                                                     \
-    if (config.var < min)                                                     \
-        config.var = min;
+    do                                                                        \
+    {                                                                         \
+        ImGui::TableNextRow();                                                \
+        ImGui::TableNextColumn();                                             \
+        LabelWithTooltip(label, tool_tip);                                    \
+        ImGui::TableNextColumn();                                             \
+        ImGui::SetNextItemWidth(combowithWidth);                              \
+        ImGui::PushID(label);                                                 \
+        ImGui::InputDouble(suffix, &config.var, step, step_fast, format);     \
+        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                  \
+        Tooltip(tool_tip);                                                    \
+        ImGui::PopID();                                                       \
+        if (config.var > max)                                                 \
+            config.var = max;                                                 \
+        if (config.var < min)                                                 \
+            config.var = min;                                                 \
+    } while (0)
 
-#define INPUT_TEXT(var, label, tool_tip)                        \
-    ImGui::TableNextRow();                                      \
-    ImGui::TableNextColumn();                                   \
-    ImGui::Text("%s", label);                                   \
-    Tooltip(tool_tip);                                          \
-    ImGui::TableNextColumn();                                   \
-    ImGui::SetNextItemWidth(combowithWidth);                    \
-    ImGui::PushID(label);                                       \
-    ImGui::InputText("", config.var, IM_ARRAYSIZE(config.var)); \
-    Tooltip(tool_tip);                                          \
-    ImGui::PopID();
+#define INPUT_TEXT(var, label, tool_tip)                            \
+    do                                                              \
+    {                                                               \
+        ImGui::TableNextRow();                                      \
+        ImGui::TableNextColumn();                                   \
+        LabelWithTooltip(label, tool_tip);                          \
+        ImGui::TableNextColumn();                                   \
+        ImGui::SetNextItemWidth(combowithWidth);                    \
+        ImGui::PushID(label);                                       \
+        ImGui::InputText("", config.var, IM_ARRAYSIZE(config.var)); \
+        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);        \
+        Tooltip(tool_tip);                                          \
+        ImGui::PopID();                                             \
+    } while (0)
 
     // Begin the tab bar
     if (ImGui::BeginTabBar("MyTabBar"))
     {
 
         // Tab 1
-        if (ImGui::BeginTabItem("Global settings"))
+        bool tab1 = ImGui::BeginTabItem("Global settings");
+        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+        Tooltip("**Global Settings**\nMaster power, distance units, voice options, visual alert routing, and OpenAL context settings.");
+        if (tab1)
         {
-            ImGui::BeginChild("FixedHeightArea1", ImVec2(0, TABS_HEIGHT), true);
-            ImGui::Text(" ");
+            const float tabChildHeight =
+                (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::BeginChild("FixedHeightArea1", ImVec2(0, tabChildHeight), true);
+            ImGui::SetWindowFontScale(zoom);
+            const float childAvailW = ImGui::GetContentRegionAvail().x;
+            const float combowithWidth = childAvailW * 0.42f;
             if (ImGui::BeginTable("##main_table1", 2, ImGuiTableFlags_SizingStretchSame,
-                                  ImVec2(tableWidth, 0)))
+                                  ImVec2(childAvailW, 0)))
             {
 
                 CHECK_BOX(enabled, "Enabled", enabled_tooltip);
@@ -645,12 +784,18 @@ void SettingsWindow::buildInterface()
         }
 
         // Tab 2
-        if (ImGui::BeginTabItem("Monitor settings"))
+        bool tab2 = ImGui::BeginTabItem("Monitor settings");
+        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+        Tooltip("**Monitor Settings**\nEnable or disable individual RAAS runway, taxiway, approach, and altimeter monitors.");
+        if (tab2)
         {
-            ImGui::BeginChild("FixedHeightArea2", ImVec2(0, TABS_HEIGHT), true);
-            ImGui::Text(" ");
+            const float tabChildHeight =
+                (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::BeginChild("FixedHeightArea2", ImVec2(0, tabChildHeight), true);
+            ImGui::SetWindowFontScale(zoom);
+            const float childAvailW = ImGui::GetContentRegionAvail().x;
             if (ImGui::BeginTable("##main_table2", 2, ImGuiTableFlags_SizingStretchSame,
-                                  ImVec2(tableWidth, 0)))
+                                  ImVec2(childAvailW, 0)))
             {
                 for (int i = 0; i < NUM_MONITORS; i++)
                 {
@@ -675,12 +820,19 @@ void SettingsWindow::buildInterface()
         }
 
         // Tab 3
-        if (ImGui::BeginTabItem("Customize parameters"))
+        bool tab3 = ImGui::BeginTabItem("Customize parameters");
+        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+        Tooltip("**Customize Parameters**\nFine-tune runway length thresholds, approach gates, flap limits, and visual overlay styling.");
+        if (tab3)
         {
-            ImGui::BeginChild("FixedHeightArea3", ImVec2(0, TABS_HEIGHT), true);
-            ImGui::Text(" ");
+            const float tabChildHeight =
+                (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::BeginChild("FixedHeightArea3", ImVec2(0, tabChildHeight), true);
+            ImGui::SetWindowFontScale(zoom);
+            const float childAvailW = ImGui::GetContentRegionAvail().x;
+            const float combowithWidth = childAvailW * 0.42f;
             if (ImGui::BeginTable("##main_table3", 2, ImGuiTableFlags_SizingStretchSame,
-                                  ImVec2(tableWidth, 0)))
+                                  ImVec2(childAvailW, 0)))
             {
 
                 SLIDER_FLOAT(voice_volume, "Audio volume", voice_volume_tooltip, "%.0f %%", "",
@@ -749,16 +901,18 @@ void SettingsWindow::buildInterface()
         // End the tab bar
         ImGui::EndTabBar();
     }
-    ImGui::Text(" ");
+    ImGui::Spacing();
+    const float footerW = ImGui::GetContentRegionAvail().x;
+    const float btnW = (std::min)(static_cast<float>(BUTTON_WIDTH) * zoom, footerW * 0.36f);
 
     if (ImGui::BeginTable("##footer", 3, ImGuiTableFlags_SizingStretchSame,
-                          ImVec2(tableWidth, 0)))
+                          ImVec2(footerW, 0)))
     {
         const char *button_title;
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         button_title = (config.cfg_type == CONFIG_TARGET_LIVERY) ? save_airline : save_airline + 2;
-        if (ImGui::Button(button_title, ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink(button_title, ImVec2(btnW, 0)))
         {
             save_config(&config, CONFIG_TARGET_LIVERY);
             LoadConfig();
@@ -767,7 +921,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::Button(reset_airline, ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink(reset_airline, ImVec2(btnW, 0)))
         {
             reset_config(CONFIG_TARGET_LIVERY);
             LoadConfig();
@@ -778,7 +932,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::Button("SAVE configuration", ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink("SAVE configuration", ImVec2(btnW, 0)))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -787,7 +941,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::Button("RESET configuration", ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink("RESET configuration", ImVec2(btnW, 0)))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -799,7 +953,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();
         button_title = (config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? save_aircraft : save_aircraft + 2;
         ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
-        if (ImGui::Button(button_title, ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink(button_title, ImVec2(btnW, 0)))
         {
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
@@ -808,7 +962,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::Button(reset_aircraft, ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink(reset_aircraft, ImVec2(btnW, 0)))
         {
             reset_config(CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
@@ -820,7 +974,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();
         button_title = (config.cfg_type == CONFIG_TARGET_GLOBAL) ? save_global : save_global + 2;
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::Button(button_title, ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink(button_title, ImVec2(btnW, 0)))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -829,7 +983,7 @@ void SettingsWindow::buildInterface()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::Button(reset_global, ImVec2(BUTTON_WIDTH, 0)))
+        if (ImGui::ButtonLink(reset_global, ImVec2(btnW, 0)))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -840,12 +994,11 @@ void SettingsWindow::buildInterface()
 
         ImGui::EndTable();
     }
-    CenterText(" ");
+    ImGui::Spacing();
     CenterText(COPYRIGHT1);
     CenterText(COPYRIGHT2);
     CenterText(TOOLTIP_HINT);
 
-    CenterText(" ");
     if (config_status != NULL)
     {
         if (config_status_onerror)
