@@ -632,8 +632,9 @@ void SettingsWindow::buildPreferencesContent()
 #else
     const float footerButtonRows = 3.0f;
 #endif
+    const float footerTextGap = std::round(18.0f * zoom);
     const float footerHeight =
-        frameH * footerButtonRows + lineH * 4.5f +
+        frameH * footerButtonRows + footerTextGap + lineH * 4.5f +
         scaledItemSpY * 3.0f + 6.0f;
 
 #define SECTION_TILE(title)                                               \
@@ -1250,7 +1251,7 @@ void SettingsWindow::buildPreferencesContent()
 
         ImGui::EndTable();
     }
-    ImGui::Spacing();
+    ImGui::Dummy(ImVec2(0.0f, footerTextGap));
     CenterText(COPYRIGHT1);
     CenterText(COPYRIGHT2);
     CenterText(TOOLTIP_HINT);
