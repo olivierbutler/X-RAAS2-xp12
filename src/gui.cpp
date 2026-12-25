@@ -120,7 +120,7 @@ enum
 };
 
 #define MAIN_WINDOW_W 800
-#define MAIN_WINDOW_H 585
+#define MAIN_WINDOW_H 592
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
@@ -320,6 +320,8 @@ public:
 private:
     ImGui::WindowChromeConfig mChromeConfig;
     bool mChromeThemeApplied = false;
+    bool mFontDialogOpen = false;
+    std::string mFontDialogPath;
     bool_t is_destroy;
     xraas_state_config_t config;
     void LoadConfig(void);
@@ -533,6 +535,31 @@ void SettingsWindow::buildInterface()
     ImGui::DrawWindowChromeBackdrop(host, chrome);
     const ImGui::WindowChromeActions act =
         ImGui::DrawWindowChromeBar(mChromeConfig, host, chrome);
+
+    // Scale minimum window limits with zoom (keeping fixed 1.0x chrome height
+    // unscaled) BEFORE ApplyActions() runs ScaleWindowGeometry(), so shrinking
+    // down to 75% works cleanly and no zoom level can crush tabs into scrollbars.
+    {
+        const float targetZoom = act.zoom_committed ? act.to_zoom : chrome.GetZoom();
+        const int chromeH = (act.measured_chrome_h > 0.0f)
+                                ? static_cast<int>(std::ceil(act.measured_chrome_h))
+                                : ((GetUnscaledChromeHeight() > 0) ? GetUnscaledChromeHeight() : 62);
+        const int reqMinH = chromeH + static_cast<int>(std::ceil(530.0f * targetZoom));
+        const float padX = ImGui::GetStyle().WindowPadding.x * 2.0f;
+        const float chromeMinW = ImGui::CalcChromeMinWidth(mChromeConfig, &host) + padX;
+        const int reqMinW = (std::max)(static_cast<int>(std::ceil(chromeMinW)),
+                                       static_cast<int>(std::ceil(720.0f * targetZoom)));
+        const int reqMaxW = (std::max)(1600, reqMinW + 400);
+        const int reqMaxH = (std::max)(1200, reqMinH + 300);
+        int curMinW = 0, curMinH = 0, curMaxW = 0, curMaxH = 0;
+        GetWindowResizingLimits(curMinW, curMinH, curMaxW, curMaxH);
+        if (curMinW != reqMinW || curMinH != reqMinH ||
+            curMaxW != reqMaxW || curMaxH != reqMaxH)
+        {
+            SetWindowResizingLimits(reqMinW, reqMinH, reqMaxW, reqMaxH);
+        }
+    }
+
     ImgWindowChrome::ApplyActions(*this, mChromeConfig, host, chrome, act, true,
                                   false);
 
@@ -543,8 +570,47 @@ void SettingsWindow::buildInterface()
     }
     ImGui::EndZoomedViewport(chrome.viewport);
 
+    if (mFontDialogOpen)
+    {
+        const std::string fontsDir = (xraas_plugindir && xraas_plugindir[0] != '\0')
+                                         ? (std::string(xraas_plugindir) + DIRSEP_S "data" DIRSEP_S "fonts")
+                                         : std::string(".");
+        if (ImGui::OpenFileDialog("Select ND Overlay Font", &mFontDialogOpen,
+                                  &mFontDialogPath, fontsDir.c_str(),
+                                  ".ttf;.otf", "Select Font", true))
+        {
+            std::string rel = mFontDialogPath;
+            const std::string normBase = ImGui::Detail::NormalizePath(fontsDir);
+            const std::string normSel = ImGui::Detail::NormalizePath(mFontDialogPath);
+            if (normSel.size() > normBase.size() + 1 &&
+                normSel.compare(0, normBase.size(), normBase) == 0 &&
+                normSel[normBase.size()] == '/')
+            {
+                rel = normSel.substr(normBase.size() + 1);
+            }
+#if IBM
+            for (char &c : rel)
+            {
+                if (c == '/')
+                    c = '\\';
+            }
+#endif
+            if (rel == ND_alert_overlay_default_font)
+            {
+                strlcpy(config.nd_alert_overlay_font, default_font_label,
+                        sizeof(config.nd_alert_overlay_font));
+            }
+            else
+            {
+                strlcpy(config.nd_alert_overlay_font, rel.c_str(),
+                        sizeof(config.nd_alert_overlay_font));
+            }
+        }
+    }
+
     if (act.close_requested)
     {
+        mFontDialogOpen = false;
         SetVisible(false);
     }
 }
@@ -624,18 +690,24 @@ void SettingsWindow::buildPreferencesContent()
                                ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
         const bool wheelOk = ImGui::IsMouseWheelControlActive();
         const char *hint = nullptr;
+#if APL
+#define EDIT_MOD_KEY "<kbd>Cmd</kbd>-click"
+#else
+#define EDIT_MOD_KEY "<kbd>Ctrl</kbd>-click"
+#endif
         if (isDrag)
         {
             hint = wheelOk
-                ? "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |"
-                : "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
+                : "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
         else
         {
             hint = wheelOk
-                ? "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |"
-                : "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Slide horizontally |\n| **Double-click** | Type exact value _(or Cmd/Ctrl-click)_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
+                : "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
+#undef EDIT_MOD_KEY
         ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
     };
 
@@ -706,11 +778,18 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextColumn();                                                 \
         ImGui::PushID(label);                                                     \
         const float btnW = ImGui::GetFrameHeight();                               \
-        const float fieldW = (std::max)(50.0f, ImGui::GetContentRegionAvail().x - btnW); \
+        const float browseW = btnW + 6.0f;                                        \
+        const float fieldW = (std::max)(40.0f, ImGui::GetContentRegionAvail().x - browseW - btnW - 2.0f); \
         ImGui::SetNextItemWidth(fieldW);                                          \
         ImGui::InputText("##v", config.var, IM_ARRAYSIZE(config.var));            \
         ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                      \
         Tooltip(tool_tip);                                                        \
+        ImGui::SameLine(0.0f, 2.0f);                                              \
+        if (ImGui::ButtonLink(ICON_FA_FOLDER_OPEN "##browse", ImVec2(browseW, 0.0f))) \
+        {                                                                         \
+            mFontDialogOpen = true;                                               \
+        }                                                                         \
+        Tooltip("### Browse Overlay Fonts\n\nSelect a `.ttf` or `.otf` font file inside `data/fonts/`."); \
         ImGui::SameLine(0.0f, 0.0f);                                              \
         const bool isMod = (strcmp(config.var, def_str) != 0 && config.var[0] != '\0'); \
         const bool canRestore = (!isMod && s_last_font[0] != '\0' && strcmp(s_last_font, def_str) != 0); \
