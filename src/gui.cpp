@@ -50,6 +50,7 @@
 
 #include "xp_img_window.h"
 #include "contrib/ImgWindowChrome.h"
+#include "toast_overlay.h"
 
 #include "gui.h"
 #include "gui_tooltips.h"
@@ -919,7 +920,55 @@ void SettingsWindow::buildPreferencesContent()
         }
         Tooltip(save_liv_tooltip);
         ImGui::TableNextColumn();
-        CenterText(" ");
+        {
+            static int s_toast_demo_idx = 0;
+            const char *test_label = "Test Alert Toast";
+            ImVec2 avail = ImGui::GetContentRegionAvail();
+            float tBtnW = ImGui::CalcTextSize(test_label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
+            float tPosX = ImGui::GetCursorPosX() + (avail.x - tBtnW) * 0.5f;
+            if (tPosX > ImGui::GetCursorPosX())
+                ImGui::SetCursorPosX(tPosX);
+            if (ImGui::ButtonLink(test_label))
+            {
+                switch (s_toast_demo_idx % 4)
+                {
+                case 0:
+                    toast_overlay_post(
+                        "X-RAAS Runway Advisory",
+                        "<badge=#1e5f99>ADVISORY</badge> Approaching **`RWY 28R`** -- verify clearance before crossing hold-short line.",
+                        XRAAS_TOAST_INFO, 2, 6.0f, B_TRUE,
+                        "Hover to pause  |  Click to consume  |  [X] Dismiss",
+                        "xraas_test_advisory", B_FALSE);
+                    break;
+                case 1:
+                    toast_overlay_post(
+                        "ON RUNWAY 28R",
+                        "<badge=#b86e00>CAUTION</badge> Extended holding on active **`RWY 28R`** -- *1,850 m* remaining.",
+                        XRAAS_TOAST_WARNING, 5, 7.0f, B_TRUE,
+                        "Hover to pause  |  Click to consume  |  [X] Dismiss",
+                        "xraas_test_caution", B_FALSE);
+                    break;
+                case 2:
+                    toast_overlay_post(
+                        "SHORT RUNWAY 28R",
+                        "<badge=#c62828>WARNING</badge> **`750 M REMAINING`** -- below minimum takeoff length (`1,000 m`).",
+                        XRAAS_TOAST_ERROR, 10, 8.0f, B_TRUE,
+                        "Hover to pause  |  Click to consume  |  [X] Dismiss",
+                        "xraas_test_warning", B_FALSE);
+                    break;
+                default:
+                    toast_overlay_post(
+                        "X-RAAS " XRAAS2_VERSION,
+                        "<pill=#2e7d32>ACTIVE</pill> Annunciations ready using **feet** (`US` runway numbering).",
+                        XRAAS_TOAST_SUCCESS, 2, 5.0f, B_TRUE,
+                        "Hover to pause  |  Click to open Configuration",
+                        "xraas_test_status", B_TRUE);
+                    break;
+                }
+                s_toast_demo_idx++;
+            }
+            Tooltip("**Preview `ImgToastWindow` Alert**\nCycles through sample **Info**, **Caution**, **Warning**, and **Status** toast notifications rendered via native Panel Graphics (`ImgWindow v2.8` + `ImGee v1.8` `ToastManager`).");
+        }
         ImGui::TableNextColumn();
         if (ImGui::ButtonLink(reset_airline, ImVec2(btnW, 0)))
         {
@@ -1017,6 +1066,16 @@ void SettingsWindow::buildPreferencesContent()
 }
 
 SettingsWindow *setup_window = nullptr;
+
+void gui_show_setup_window(void)
+{
+    if (setup_window != nullptr)
+    {
+        config_status = NULL;
+        config_status_onerror = B_FALSE;
+        setup_window->SetVisible(true);
+    }
+}
 
 void destroy_setup_window(void)
 {
@@ -1293,6 +1352,7 @@ void gui_fini(void)
 
 void gui_shutdown(void)
 {
+    toast_overlay_fini();
     destroy_setup_window();
     if (imgui_initied)
     {

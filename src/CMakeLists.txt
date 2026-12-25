@@ -113,6 +113,7 @@ set(SRC
 	xraas_cfg.c
 	../api/c/XRAAS_ND_msg_decode.c
 	gui.cpp
+	toast_overlay.cpp
 	xp_img_window.cpp
 	ImgWindow/ImgWindow.cpp
 	ImgWindow/ImgFontAtlas.cpp
@@ -133,6 +134,7 @@ set(HDR
 	rwy_key_tbl.h
 	snd_sys.h
 	text_rendering.h
+	toast_overlay.h
 	xp_img_window.h
 	xraas2.h
 	xraas_cfg.h

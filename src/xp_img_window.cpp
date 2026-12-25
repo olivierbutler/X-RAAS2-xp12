@@ -291,8 +291,9 @@ static ImFont* LoadFontWithFallback(
 }
 
 bool XPImgWindowInit() {
-	if (!ImgWindow::sFontAtlas)
-		ImgWindow::sFontAtlas = std::make_shared<ImgFontAtlas>();
+	if (ImgWindow::sFontAtlas)
+		return true;
+	ImgWindow::sFontAtlas = std::make_shared<ImgFontAtlas>();
 
 #if defined(IMGUI_VERSION_NUM) && (IMGUI_VERSION_NUM >= 19200)
 	// ImGui v1.92+ rasterizes glyphs on demand, avoiding massive upfront atlas bakes
