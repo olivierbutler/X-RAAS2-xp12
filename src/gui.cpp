@@ -120,7 +120,7 @@ enum
 };
 
 #define MAIN_WINDOW_W 800
-#define MAIN_WINDOW_H 630
+#define MAIN_WINDOW_H 634
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
@@ -544,7 +544,7 @@ void SettingsWindow::buildInterface()
         const int chromeH = (act.measured_chrome_h > 0.0f)
                                 ? static_cast<int>(std::ceil(act.measured_chrome_h))
                                 : ((GetUnscaledChromeHeight() > 0) ? GetUnscaledChromeHeight() : 62);
-        const int reqMinH = chromeH + static_cast<int>(std::ceil(568.0f * targetZoom));
+        const int reqMinH = chromeH + static_cast<int>(std::ceil(572.0f * targetZoom));
         const float padX = ImGui::GetStyle().WindowPadding.x * 2.0f;
         const float chromeMinW = ImGui::CalcChromeMinWidth(mChromeConfig, &host) + padX;
         const int reqMinW = (std::max)(static_cast<int>(std::ceil(chromeMinW)),
@@ -619,9 +619,9 @@ void SettingsWindow::buildPreferencesContent()
 {
     const float zoom = prefs_chrome_state().GetZoom();
     const ImGuiStyle &baseStyle = ImGui::GetStyle();
-    const float scaledFramePadY = (std::max)(1.5f, std::round(baseStyle.FramePadding.y * zoom));
-    const float scaledItemSpY   = (std::max)(2.0f, std::round(baseStyle.ItemSpacing.y * zoom));
-    const float scaledWinPadY   = (std::max)(3.0f, std::round(baseStyle.WindowPadding.y * zoom));
+    const float scaledFramePadY = (std::max)(1.0f, std::floor(baseStyle.FramePadding.y * zoom));
+    const float scaledItemSpY   = (std::max)(1.0f, std::floor(baseStyle.ItemSpacing.y * zoom));
+    const float scaledWinPadY   = (std::max)(2.0f, std::floor(baseStyle.WindowPadding.y * zoom));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ROUNDED);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(baseStyle.FramePadding.x, scaledFramePadY));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(baseStyle.ItemSpacing.x, scaledItemSpY));
@@ -837,7 +837,7 @@ void SettingsWindow::buildPreferencesContent()
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea1", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.5f, std::round(3.0f * zoom))));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.0f, std::floor(3.0f * zoom))));
             if (ImGui::BeginTable("##global_cols", 2,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
@@ -914,9 +914,9 @@ void SettingsWindow::buildPreferencesContent()
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea2", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.5f, std::round(2.5f * zoom))));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
-                                ImVec2(baseStyle.ItemSpacing.x, (std::max)(1.5f, std::round(2.5f * zoom))));
+                                ImVec2(baseStyle.ItemSpacing.x, (std::max)(1.0f, std::floor(2.5f * zoom))));
             if (ImGui::BeginTable("##monitor_cols", 2,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
@@ -987,14 +987,14 @@ void SettingsWindow::buildPreferencesContent()
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea3", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14.0f, (std::max)(1.5f, std::round(2.5f * zoom))));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
             if (ImGui::BeginTable("##params_cols", 2,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
                                       ImGuiTableFlags_PadOuterX,
                                   ImVec2(ImGui::GetContentRegionAvail().x, 0)))
             {
-                const float subCellPadY = (std::max)(1.5f, std::round(2.0f * zoom));
+                const float subCellPadY = (std::max)(1.0f, std::floor(2.0f * zoom));
 #if ACF_TYPE == FF_A320_ACF_TYPE
                 const int defTakeoffDist = 1500;
                 const int defLandingDist = 1100;
