@@ -622,7 +622,7 @@ void SettingsWindow::buildPreferencesContent()
         const bool overTrack = (rMax.x - resetZoneW > rMin.x) &&
                                ImGui::IsMouseHoveringRect(rMin, ImVec2(rMax.x - resetZoneW, rMax.y)) &&
                                ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-        const bool wheelOk = !ImGui::Contrib::IsCurrentWindowScrollableY();
+        const bool wheelOk = ImGui::IsMouseWheelControlActive();
         const char *hint = nullptr;
         if (isDrag)
         {
