@@ -288,6 +288,8 @@ elseif(WIN32)
 		${XPWIDGETS_LIBRARY}
 		"-lglu32"
 		"-lopengl32"
+		"-lgdi32"
+		"-lole32"
 		"-lws2_32"
 		"-lwinmm"
 		"-ldbghelp"

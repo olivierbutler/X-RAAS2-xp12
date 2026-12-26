@@ -16,7 +16,8 @@
  */
 
 #if	IBM
-#include <gl.h>
+#include <windows.h>
+#include <GL/gl.h>
 #elif	APL
 #include <OpenGL/gl.h>
 #else	/* LIN */
