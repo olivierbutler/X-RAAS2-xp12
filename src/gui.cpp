@@ -127,7 +127,7 @@ void create_setup_window(void);
 static void save_config(xraas_state_config_t *, conf_target_t);
 static void reset_config(conf_target_t);
 bool imgui_initied = B_FALSE;
-const char *default_font_label = "default (ShareTechMono)";
+const char *default_font_label = "default (ShareTech)";
 
 static int plugins_menu_item;
 static XPLMMenuID root_menu;
@@ -1011,7 +1011,7 @@ void SettingsWindow::buildPreferencesContent()
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea3", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(12.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
             if (ImGui::BeginTable("##params_cols", 2,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
@@ -1019,6 +1019,7 @@ void SettingsWindow::buildPreferencesContent()
                                   ImVec2(ImGui::GetContentRegionAvail().x, 0)))
             {
                 const float subCellPadY = (std::max)(1.0f, std::floor(2.0f * zoom));
+                const float centerInset = std::round(18.0f * zoom);
 #if ACF_TYPE == FF_A320_ACF_TYPE
                 const int defTakeoffDist = 1500;
                 const int defLandingDist = 1100;
@@ -1032,12 +1033,12 @@ void SettingsWindow::buildPreferencesContent()
                 ImGui::TableSetColumnIndex(0);
                 {
                     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, subCellPadY));
-                    const float colW = ImGui::GetContentRegionAvail().x;
+                    const float colW = (std::max)(180.0f, ImGui::GetContentRegionAvail().x - centerInset);
                     if (ImGui::BeginTable("##params_left", 2, ImGuiTableFlags_SizingStretchProp,
                                           ImVec2(colW, 0)))
                     {
-                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.45f);
-                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.55f);
+                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.40f);
+                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.60f);
 
                         SLIDER_FLOAT(voice_volume, "Audio volume", voice_volume_tooltip, "%.0f %%",
                                      100.0f, 0, 100, 100);
@@ -1073,12 +1074,13 @@ void SettingsWindow::buildPreferencesContent()
                 ImGui::TableSetColumnIndex(1);
                 {
                     ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, subCellPadY));
-                    const float colW = ImGui::GetContentRegionAvail().x;
+                    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + centerInset);
+                    const float colW = (std::max)(180.0f, ImGui::GetContentRegionAvail().x);
                     if (ImGui::BeginTable("##params_right", 2, ImGuiTableFlags_SizingStretchProp,
                                           ImVec2(colW, 0)))
                     {
-                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.45f);
-                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.55f);
+                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.41f);
+                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.59f);
 
                         SLIDER_FLOAT(gpa_limit_mult, "GPA limit multiplier", gpa_limit_mult_tooltip,
                                      "%.1f", 2.0f, 0, 10, 1);
