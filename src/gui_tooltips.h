@@ -32,16 +32,18 @@
 extern "C" {
 #endif
 
+#define	CODE_CHIP(txt) "<code=#2b3440> " txt " </code>"
+
 #define	TIP_ONOFF(title, on_desc, off_desc) \
 	"### " title "\n" \
-	"<!-- table: borderless noheader -->\n" \
+	"<!-- table: borderless noheader cols=40,320 -->\n" \
 	"| State | Meaning |\n" \
 	"|---|---|\n" \
 	"| <pill=#2e7d32> ON </pill> | " on_desc " |\n" \
 	"| <pill=#607d8b>OFF</pill> | " off_desc " |"
 
 #define	MAN_REF(sect) \
-	"\n\n<small>_Refer to X-RAAS user manual, section_ `" sect "`.</small>"
+	"\n\n<small>_Refer to X-RAAS user manual, section_ " CODE_CHIP(sect) ".</small>"
 
 static const char *enabled_tooltip =
     TIP_ONOFF("Master Power Switch",
@@ -376,7 +378,7 @@ static const char *max_takeoff_flap_tooltip =
 
 static const char *nd_alert_filter_tooltip =
     "### Visual Alert Severity Filter\n"
-    "<!-- table: borderless noheader -->\n"
+    "<!-- table: borderless noheader cols=50,315 -->\n"
     "| Mode | Alerts Displayed |\n"
     "|---|---|\n"
     "| <badge=#1e5f99> ALL </badge> | Show all alerts _(routine, non-routine, and caution)_. |\n"
@@ -385,7 +387,7 @@ static const char *nd_alert_filter_tooltip =
     MAN_REF("5.1");
 
 static const char *nd_alert_overlay_font_tooltip =
-    "Font file (`.ttf` / `.otf`) inside `data/fonts/` used for the ND alert overlay. Leave blank or set to `default` to use `ShareTechMono-Regular.ttf`."
+    "Font file (" CODE_CHIP(".ttf") " / " CODE_CHIP(".otf") ") inside " CODE_CHIP("data/fonts/") " used for the ND alert overlay. Leave blank or set to " CODE_CHIP("default") " to use " CODE_CHIP("ShareTechMono-Regular.ttf") "."
     MAN_REF("5.1");
 
 static const char *nd_alert_overlay_font_size_tooltip =
@@ -393,8 +395,8 @@ static const char *nd_alert_overlay_font_size_tooltip =
 
 static const char *say_deep_landing_tooltip =
     TIP_ONOFF("Long Landing Phraseology",
-        "Announce `DEEP LANDING`.",
-        "Announce `LONG LANDING`.")
+        "Announce <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>.",
+        "Announce <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge>.")
     "\n\n_Note: this only changes the spoken phrase; use the Monitor Settings tab to enable or disable the monitor._"
     MAN_REF("4.16");
 
@@ -402,7 +404,7 @@ static const char *say_deep_landing_tooltip =
 static const char *auto_disable_notify_tooltip =
     "### Auto-Inhibit Notification\n"
     "When the loaded aircraft does not meet minimum requirements, X-RAAS can display a brief notice explaining why it auto-inhibited.\n\n"
-    "<!-- table: borderless noheader -->\n"
+    "<!-- table: borderless noheader cols=40,320 -->\n"
     "| State | Meaning |\n"
     "|---|---|\n"
     "| <pill=#2e7d32> ON </pill> | Display the auto-inhibit notification. |\n"

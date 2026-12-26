@@ -88,13 +88,6 @@
     "Hint: hover or click any label for styled help; " \
     "use the top bar to zoom, theme, or pop out."
 
-const char *save_airline = "> SAVE airline configuration";
-const char *save_aircraft = "> SAVE aircraft configuration";
-const char *save_global = "> SAVE global configuration";
-const char *reset_airline = "RESET airline configuration";
-const char *reset_aircraft = "RESET aircraft configuration";
-const char *reset_global = "RESET global configuration";
-
 const char *config_status = NULL;
 bool_t config_status_onerror = B_FALSE;
 const char *reset_airline_success = "Airline configuration reset successful";
@@ -727,14 +720,14 @@ void SettingsWindow::buildPreferencesContent()
         if (isDrag)
         {
             hint = wheelOk
-                ? "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
-                : "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Value\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
+                : "### Adjust Value\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
         else
         {
             hint = wheelOk
-                ? "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
-                : "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---|---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Slider\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
+                : "### Adjust Slider\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
 #undef EDIT_MOD_KEY
         ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
@@ -818,7 +811,7 @@ void SettingsWindow::buildPreferencesContent()
         {                                                                         \
             mFontDialogOpen = true;                                               \
         }                                                                         \
-        Tooltip("### Browse Overlay Fonts\n\nSelect a `.ttf` or `.otf` font file inside `data/fonts/`."); \
+        Tooltip("### Browse Overlay Fonts\nSelect a " CODE_CHIP(".ttf") " or " CODE_CHIP(".otf") " font file inside " CODE_CHIP("data/fonts/") "."); \
         ImGui::SameLine(0.0f, 0.0f);                                              \
         const bool isMod = (strcmp(config.var, def_str) != 0 && config.var[0] != '\0'); \
         const bool canRestore = (!isMod && s_last_font[0] != '\0' && strcmp(s_last_font, def_str) != 0); \
@@ -893,7 +886,22 @@ void SettingsWindow::buildPreferencesContent()
                 CHECK_BOX_INLINE(us_runway_numbers, "US runway numbers", us_runway_numbers_tooltip);
                 CHECK_BOX_INLINE(voice_female, "Voice gender female", voice_female_tooltip);
                 CHECK_BOX_INLINE(speak_units, "Speak units", speak_units_tooltip);
-                CHECK_BOX_INLINE(say_deep_landing, "Say 'DEEP LANDING'", say_deep_landing_tooltip);
+                {
+                    bool _val = (config.say_deep_landing != B_FALSE);
+                    if (ImGui::MouseWheelCheckbox("##say_deep_landing", &_val))
+                        config.say_deep_landing = _val ? B_TRUE : B_FALSE;
+                    Tooltip(say_deep_landing_tooltip);
+                    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+                    ImGui::BeginGroup();
+                    ImGui::Markdown::Text("Say <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>");
+                    ImGui::EndGroup();
+                    ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+                    if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+                    {
+                        config.say_deep_landing = !config.say_deep_landing;
+                    }
+                    Tooltip(say_deep_landing_tooltip);
+                }
 #if LIN
                 ImGui::BeginDisabled();
 #endif /* LIN */
@@ -1115,6 +1123,18 @@ void SettingsWindow::buildPreferencesContent()
                                                             kFilterItems,
                                                             IM_ARRAYSIZE(kFilterItems),
                                                             -1, false, nullptr, kFilterTips);
+                            {
+                                const ImVec2 rMin = ImGui::GetItemRectMin();
+                                const ImVec2 rMax = ImGui::GetItemRectMax();
+                                const float resetZoneW = ImGui::GetFrameHeight() * 1.25f;
+                                const bool popupOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+                                const bool overClosedCombo =
+                                    !popupOpen && (rMax.x - resetZoneW > rMin.x) &&
+                                    ImGui::IsMouseHoveringRect(rMin, ImVec2(rMax.x - resetZoneW, rMax.y)) &&
+                                    ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+                                ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##nd_alert_filter_closed_tip"),
+                                                                 overClosedCombo, "%s", nd_alert_filter_tooltip);
+                            }
                         }
                         INPUT_TEXT_WITH_RESET(nd_alert_overlay_font, "Overlay font file",
                                               nd_alert_overlay_font_tooltip, default_font_label);
@@ -1140,31 +1160,42 @@ void SettingsWindow::buildPreferencesContent()
     }
     ImGui::Spacing();
     const float footerW = ImGui::GetContentRegionAvail().x;
-    const float btnW = (std::min)(static_cast<float>(BUTTON_WIDTH) * zoom, footerW * 0.36f);
+    const float saveBtnW = (std::min)(static_cast<float>(BUTTON_WIDTH) * zoom, footerW * 0.34f);
+    const float resetBtnW = (std::min)(175.0f * zoom, footerW * 0.28f);
 
     if (ImGui::BeginTable("##footer", 3, ImGuiTableFlags_SizingStretchSame,
                           ImVec2(footerW, 0)))
     {
-        const char *button_title;
+        auto drawRightAlignedButton = [&](const char *label, float w, const char *tip) -> bool {
+            const float avail = ImGui::GetContentRegionAvail().x;
+            if (avail > w)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - w));
+            return ImGui::Markdown::Button(label, ImVec2(w, 0), tip ? tip : "");
+        };
+
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        button_title = (config.cfg_type == CONFIG_TARGET_LIVERY) ? save_airline : save_airline + 2;
-        if (ImGui::ButtonLink(button_title, ImVec2(btnW, 0)))
+        if (ImGui::Markdown::Button(
+                (config.cfg_type == CONFIG_TARGET_LIVERY)
+                    ? ICON_FA_SAVE " **Save Airline** <pill=#2e7d32>ACTIVE</pill>###save_airline"
+                    : ICON_FA_SAVE " Save Airline###save_airline",
+                ImVec2(saveBtnW, 0), save_liv_tooltip))
         {
             save_config(&config, CONFIG_TARGET_LIVERY);
             LoadConfig();
         }
-        Tooltip(save_liv_tooltip);
         ImGui::TableNextColumn();
         {
             static int s_toast_demo_idx = 0;
-            const char *test_label = "Test Alert Toast";
-            ImVec2 avail = ImGui::GetContentRegionAvail();
-            float tBtnW = ImGui::CalcTextSize(test_label).x + ImGui::GetStyle().FramePadding.x * 2.0f;
-            float tPosX = ImGui::GetCursorPosX() + (avail.x - tBtnW) * 0.5f;
-            if (tPosX > ImGui::GetCursorPosX())
-                ImGui::SetCursorPosX(tPosX);
-            if (ImGui::ButtonLink(test_label))
+            const char *test_label = ICON_FA_BELL " **Test Alert Toast**###test_toast";
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const float tBtnW = ImGui::Markdown::CalcMarkdownSize(ICON_FA_BELL " **Test Alert Toast**").x +
+                                ImGui::GetStyle().FramePadding.x * 2.0f + 4.0f;
+            if (avail.x > tBtnW)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail.x - tBtnW) * 0.5f);
+            if (ImGui::Markdown::Button(
+                    test_label, ImVec2(tBtnW, 0),
+                    "### Preview Alert Toast\nCycles through sample **Info**, **Caution**, **Warning**, and **Status** toast notifications rendered via native Panel Graphics."))
             {
                 switch (s_toast_demo_idx % 4)
                 {
@@ -1203,78 +1234,80 @@ void SettingsWindow::buildPreferencesContent()
                 }
                 s_toast_demo_idx++;
             }
-            Tooltip("**Preview `ImgToastWindow` Alert**\nCycles through sample **Info**, **Caution**, **Warning**, and **Status** toast notifications rendered via native Panel Graphics (`ImgWindow v2.8` + `ImGee v1.8` `ToastManager`).");
         }
         ImGui::TableNextColumn();
-        if (ImGui::ButtonLink(reset_airline, ImVec2(btnW, 0)))
+        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Airline###reset_airline", resetBtnW, reset_liv_tooltip))
         {
             reset_config(CONFIG_TARGET_LIVERY);
             LoadConfig();
         }
-        Tooltip(reset_liv_tooltip);
 
 #ifdef XRAAS_IS_EMBEDDED
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::ButtonLink("SAVE configuration", ImVec2(btnW, 0)))
+        if (ImGui::Markdown::Button(
+                (config.cfg_type == CONFIG_TARGET_GLOBAL)
+                    ? ICON_FA_SAVE " **Save Config** <pill=#2e7d32>ACTIVE</pill>###save_cfg"
+                    : ICON_FA_SAVE " Save Config###save_cfg",
+                ImVec2(saveBtnW, 0), save_acf_tooltip))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
-        Tooltip(save_acf_tooltip);
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::ButtonLink("RESET configuration", ImVec2(btnW, 0)))
+        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Config###reset_cfg", resetBtnW, reset_acf_tooltip))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
         ImGui::EndDisabled();
-        Tooltip(reset_acf_tooltip);
 #else  /* !XRAAS_IS_EMBEDDED */
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        button_title = (config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? save_aircraft : save_aircraft + 2;
         ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
-        if (ImGui::ButtonLink(button_title, ImVec2(btnW, 0)))
+        if (ImGui::Markdown::Button(
+                (config.cfg_type == CONFIG_TARGET_AIRCRAFT)
+                    ? ICON_FA_SAVE " **Save Aircraft** <pill=#2e7d32>ACTIVE</pill>###save_aircraft"
+                    : ICON_FA_SAVE " Save Aircraft###save_aircraft",
+                ImVec2(saveBtnW, 0), save_acf_tooltip))
         {
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
         }
-        Tooltip(save_acf_tooltip);
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::ButtonLink(reset_aircraft, ImVec2(btnW, 0)))
+        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW, reset_acf_tooltip))
         {
             reset_config(CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
         }
         ImGui::EndDisabled();
-        Tooltip(reset_acf_tooltip);
 
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        button_title = (config.cfg_type == CONFIG_TARGET_GLOBAL) ? save_global : save_global + 2;
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::ButtonLink(button_title, ImVec2(btnW, 0)))
+        if (ImGui::Markdown::Button(
+                (config.cfg_type == CONFIG_TARGET_GLOBAL)
+                    ? ICON_FA_SAVE " **Save Global** <pill=#2e7d32>ACTIVE</pill>###save_global"
+                    : ICON_FA_SAVE " Save Global###save_global",
+                ImVec2(saveBtnW, 0), save_glob_tooltip))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
-        Tooltip(save_glob_tooltip);
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::ButtonLink(reset_global, ImVec2(btnW, 0)))
+        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Global###reset_global", resetBtnW, reset_glob_tooltip))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
         ImGui::EndDisabled();
-        Tooltip(reset_glob_tooltip);
 #endif /* !XRAAS_IS_EMBEDDED */
 
         ImGui::EndTable();
