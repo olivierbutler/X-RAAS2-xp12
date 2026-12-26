@@ -78,10 +78,8 @@
 #define NEWLINE "\n"
 #endif /* !IBM */
 
-#define COPYRIGHT1     \
-    XRAAS_MENU_NAME    \
-    " " XRAAS2_VERSION \
-    "       © 2017-" COPYRIGHT_YEAR " S.Kiselkov, O.Butler. All rights reserved."
+#define COPYRIGHT_TITLE XRAAS_MENU_NAME " " XRAAS2_VERSION
+#define COPYRIGHT1      "© 2017-" COPYRIGHT_YEAR " S.Kiselkov, O.Butler. All rights reserved."
 #define COPYRIGHT2                                     \
     "X-RAAS is open-source software. See COPYING for " \
     "more information."
@@ -642,15 +640,15 @@ void SettingsWindow::buildPreferencesContent()
 #else
     const float footerButtonRows = 3.0f;
 #endif
-    const float footerTextGap = std::round(14.0f * zoom);
+    const float footerTextGap = std::round(2.0f * zoom);
     const float statusLineH = (config_status != NULL) ? lineH : 0.0f;
     const float footerHeight =
         scaledItemSpY +
         frameH * footerButtonRows +
         footerTextGap + scaledItemSpY +
-        lineH * 3.0f +
+        lineH * 4.0f +
         statusLineH +
-        12.0f;
+        8.0f;
 
 #define SECTION_TILE(title)                                               \
     do                                                                    \
@@ -795,7 +793,7 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::PushID(label);                                                     \
         const float btnW = ImGui::GetFrameHeight();                               \
         const float browseW = btnW + 6.0f;                                        \
-        const float fieldW = (std::max)(40.0f, ImGui::GetContentRegionAvail().x - browseW - btnW - 2.0f); \
+        const float fieldW = (std::max)(40.0f, ImGui::GetContentRegionAvail().x - browseW - btnW - 5.0f); \
         if (ImGui::ButtonLink(ICON_FA_FOLDER_OPEN "##browse", ImVec2(browseW, 0.0f))) \
         {                                                                         \
             mFontDialogOpen = true;                                               \
@@ -806,10 +804,10 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::InputText("##v", config.var, IM_ARRAYSIZE(config.var));            \
         ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                      \
         Tooltip(tool_tip);                                                        \
-        ImGui::SameLine(0.0f, 0.0f);                                              \
+        ImGui::SameLine(0.0f, 3.0f);                                              \
         const bool isMod = (strcmp(config.var, def_str) != 0 && config.var[0] != '\0'); \
         const bool canRestore = (!isMod && s_last_font[0] != '\0' && strcmp(s_last_font, def_str) != 0); \
-        if (ImGui::ResetButton("##reset", isMod, btnW, true, nullptr, canRestore)) \
+        if (ImGui::ResetButton("##reset", isMod, btnW, false, nullptr, canRestore)) \
         {                                                                         \
             if (isMod)                                                            \
             {                                                                     \
@@ -907,12 +905,9 @@ void SettingsWindow::buildPreferencesContent()
                     const float spkSz = ImGui::GetFrameHeight();
                     if (ImGui::ButtonLink(ICON_FA_VOLUME_UP "##preview_deep_landing", ImVec2(spkSz + 4.0f, spkSz)))
                     {
-                        msg_type_t *m = static_cast<msg_type_t *>(malloc(sizeof(msg_type_t)));
-                        if (m)
-                        {
-                            *m = config.say_deep_landing ? DEEP_LAND_MSG : LONG_LAND_MSG;
-                            play_msg(m, 1, MSG_PRIO_HIGH);
-                        }
+                        snd_sys_preview_msg(
+                            config.say_deep_landing ? DEEP_LAND_MSG : LONG_LAND_MSG,
+                            config.voice_volume);
                     }
                     ImGui::EndDisabled();
                     const bool spkHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
@@ -1215,10 +1210,10 @@ void SettingsWindow::buildPreferencesContent()
         const ImVec4 kAircraftHov(0.224f, 0.580f, 0.243f, 1.0f);
         const ImVec4 kAircraftAct(0.141f, 0.388f, 0.153f, 1.0f);
         const ImVec4 kWhiteTxt(1.0f, 1.0f, 1.0f, 1.0f);
-        const ImVec4 kInfoBtn(0.831f, 0.647f, 0.125f, 1.0f);
-        const ImVec4 kInfoHov(0.910f, 0.725f, 0.188f, 1.0f);
-        const ImVec4 kInfoAct(0.722f, 0.545f, 0.082f, 1.0f);
-        const ImVec4 kInfoTxt(0.08f, 0.08f, 0.08f, 1.0f);
+        const ImVec4 kInfoBtn(0.460f, 0.360f, 0.160f, 1.0f);
+        const ImVec4 kInfoHov(0.550f, 0.435f, 0.200f, 1.0f);
+        const ImVec4 kInfoAct(0.380f, 0.295f, 0.125f, 1.0f);
+        const ImVec4 kInfoTxt(0.960f, 0.940f, 0.880f, 1.0f);
 
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
@@ -1420,6 +1415,7 @@ void SettingsWindow::buildPreferencesContent()
         }
     }
     ImGui::Dummy(ImVec2(0.0f, footerTextGap));
+    CenterText(COPYRIGHT_TITLE);
     CenterText(COPYRIGHT1);
     CenterText(COPYRIGHT2);
     CenterText(TOOLTIP_HINT);
