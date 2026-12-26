@@ -127,7 +127,7 @@ void create_setup_window(void);
 static void save_config(xraas_state_config_t *, conf_target_t);
 static void reset_config(conf_target_t);
 bool imgui_initied = B_FALSE;
-const char *default_font_label = "default";
+const char *default_font_label = "default (ShareTechMono)";
 
 static int plugins_menu_item;
 static XPLMMenuID root_menu;
@@ -234,7 +234,9 @@ static char *gen_config(xraas_state_config_t *config)
     GEN_NUM_CONF(long_land_lim_abs, "%d");
     GEN_NUM_CONF(nd_alert_timeout, "%d");
 
-    if (strlen(config->nd_alert_overlay_font) != 0 && strcmp(config->nd_alert_overlay_font, default_font_label) != 0 &&
+    if (strlen(config->nd_alert_overlay_font) != 0 &&
+        strcmp(config->nd_alert_overlay_font, "default") != 0 &&
+        strcmp(config->nd_alert_overlay_font, default_font_label) != 0 &&
         strcmp(config->nd_alert_overlay_font, ND_alert_overlay_default_font) != 0)
         append_format(&conf_text, &conf_sz, "nd_alert_overlay_font = %s" NEWLINE,
                       config->nd_alert_overlay_font);
@@ -893,7 +895,7 @@ void SettingsWindow::buildPreferencesContent()
                     Tooltip(say_deep_landing_tooltip);
                     ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
                     ImGui::BeginGroup();
-                    ImGui::Markdown::Text("Say <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>");
+                    ImGui::Markdown::Text("Say: <big><badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge></big>");
                     ImGui::EndGroup();
                     ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
                     if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
@@ -1160,26 +1162,26 @@ void SettingsWindow::buildPreferencesContent()
     }
     ImGui::Spacing();
     const float footerW = ImGui::GetContentRegionAvail().x;
-    const float saveBtnW = (std::min)(static_cast<float>(BUTTON_WIDTH) * zoom, footerW * 0.34f);
-    const float resetBtnW = (std::min)(175.0f * zoom, footerW * 0.28f);
+    const float saveBtnW = (std::min)(182.0f * zoom, footerW * 0.30f);
+    const float resetBtnW = (std::min)(136.0f * zoom, footerW * 0.24f);
 
     if (ImGui::BeginTable("##footer", 3, ImGuiTableFlags_SizingStretchSame,
                           ImVec2(footerW, 0)))
     {
-        auto drawRightAlignedButton = [&](const char *label, float w, const char *tip) -> bool {
+        auto drawCenteredButton = [&](const char *label, float w, const char *tip) -> bool {
             const float avail = ImGui::GetContentRegionAvail().x;
             if (avail > w)
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - w));
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - w) * 0.5f);
             return ImGui::Markdown::Button(label, ImVec2(w, 0), tip ? tip : "");
         };
 
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (ImGui::Markdown::Button(
+        if (drawCenteredButton(
                 (config.cfg_type == CONFIG_TARGET_LIVERY)
-                    ? ICON_FA_SAVE " **Save Airline** <pill=#2e7d32>ACTIVE</pill>###save_airline"
+                    ? ICON_FA_SAVE " Save Airline <pill=#2e7d32>ACTIVE</pill>###save_airline"
                     : ICON_FA_SAVE " Save Airline###save_airline",
-                ImVec2(saveBtnW, 0), save_liv_tooltip))
+                saveBtnW, save_liv_tooltip))
         {
             save_config(&config, CONFIG_TARGET_LIVERY);
             LoadConfig();
@@ -1187,10 +1189,10 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextColumn();
         {
             static int s_toast_demo_idx = 0;
-            const char *test_label = ICON_FA_BELL " **Test Alert Toast**###test_toast";
+            const char *test_label = ICON_FA_BELL " Test Alert Toast###test_toast";
             const ImVec2 avail = ImGui::GetContentRegionAvail();
-            const float tBtnW = ImGui::Markdown::CalcMarkdownSize(ICON_FA_BELL " **Test Alert Toast**").x +
-                                ImGui::GetStyle().FramePadding.x * 2.0f + 4.0f;
+            const float tBtnW = ImGui::CalcTextSize(ICON_FA_BELL " Test Alert Toast").x +
+                                ImGui::GetStyle().FramePadding.x * 2.0f + 8.0f;
             if (avail.x > tBtnW)
                 ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail.x - tBtnW) * 0.5f);
             if (ImGui::Markdown::Button(
@@ -1236,7 +1238,7 @@ void SettingsWindow::buildPreferencesContent()
             }
         }
         ImGui::TableNextColumn();
-        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Airline###reset_airline", resetBtnW, reset_liv_tooltip))
+        if (drawCenteredButton(ICON_FA_UNDO " Reset Airline###reset_airline", resetBtnW, reset_liv_tooltip))
         {
             reset_config(CONFIG_TARGET_LIVERY);
             LoadConfig();
@@ -1246,11 +1248,11 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::Markdown::Button(
+        if (drawCenteredButton(
                 (config.cfg_type == CONFIG_TARGET_GLOBAL)
-                    ? ICON_FA_SAVE " **Save Config** <pill=#2e7d32>ACTIVE</pill>###save_cfg"
+                    ? ICON_FA_SAVE " Save Config <pill=#2e7d32>ACTIVE</pill>###save_cfg"
                     : ICON_FA_SAVE " Save Config###save_cfg",
-                ImVec2(saveBtnW, 0), save_acf_tooltip))
+                saveBtnW, save_acf_tooltip))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -1258,7 +1260,7 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Config###reset_cfg", resetBtnW, reset_acf_tooltip))
+        if (drawCenteredButton(ICON_FA_UNDO " Reset Config###reset_cfg", resetBtnW, reset_acf_tooltip))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -1268,11 +1270,11 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
-        if (ImGui::Markdown::Button(
+        if (drawCenteredButton(
                 (config.cfg_type == CONFIG_TARGET_AIRCRAFT)
-                    ? ICON_FA_SAVE " **Save Aircraft** <pill=#2e7d32>ACTIVE</pill>###save_aircraft"
+                    ? ICON_FA_SAVE " Save Aircraft <pill=#2e7d32>ACTIVE</pill>###save_aircraft"
                     : ICON_FA_SAVE " Save Aircraft###save_aircraft",
-                ImVec2(saveBtnW, 0), save_acf_tooltip))
+                saveBtnW, save_acf_tooltip))
         {
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
@@ -1280,7 +1282,7 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW, reset_acf_tooltip))
+        if (drawCenteredButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW, reset_acf_tooltip))
         {
             reset_config(CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
@@ -1290,11 +1292,11 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::Markdown::Button(
+        if (drawCenteredButton(
                 (config.cfg_type == CONFIG_TARGET_GLOBAL)
-                    ? ICON_FA_SAVE " **Save Global** <pill=#2e7d32>ACTIVE</pill>###save_global"
+                    ? ICON_FA_SAVE " Save Global <pill=#2e7d32>ACTIVE</pill>###save_global"
                     : ICON_FA_SAVE " Save Global###save_global",
-                ImVec2(saveBtnW, 0), save_glob_tooltip))
+                saveBtnW, save_glob_tooltip))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -1302,7 +1304,7 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (drawRightAlignedButton(ICON_FA_UNDO " Reset Global###reset_global", resetBtnW, reset_glob_tooltip))
+        if (drawCenteredButton(ICON_FA_UNDO " Reset Global###reset_global", resetBtnW, reset_glob_tooltip))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
