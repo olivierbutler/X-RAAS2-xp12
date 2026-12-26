@@ -320,6 +320,7 @@ public:
 private:
     ImGui::WindowChromeConfig mChromeConfig;
     bool mChromeThemeApplied = false;
+    float mCommittedZoom = 1.0f;
     bool mFontDialogOpen = false;
     std::string mFontDialogPath;
     bool_t is_destroy;
@@ -346,6 +347,7 @@ SettingsWindow::SettingsWindow(WndMode _mode)
     mChromeConfig.enable_close_button = true;
     mChromeConfig.enable_popout_button = true;
     mChromeConfig.enable_zoom = true;
+    mChromeConfig.zoom_commit_delay_sec = 0.50f;
     mChromeConfig.enable_fit = true;
     mChromeConfig.enable_theme = true;
     mChromeConfig.enable_glass = true;
@@ -353,6 +355,7 @@ SettingsWindow::SettingsWindow(WndMode _mode)
     mChromeConfig.enable_cursor_toggle = true;
 
     ImGui::WindowChromeState &chrome = prefs_chrome_state();
+    mCommittedZoom = chrome.GetZoom();
     SetImgCursorHandling(chrome.dynamic_cursors);
     SetCurrentZoomScale(chrome.GetZoom());
     if (std::fabs(chrome.GetZoom() - 1.0f) > 0.0005f)
@@ -536,19 +539,24 @@ void SettingsWindow::buildInterface()
     const ImGui::WindowChromeActions act =
         ImGui::DrawWindowChromeBar(mChromeConfig, host, chrome);
 
-    // Scale minimum window limits with zoom (keeping fixed 1.0x chrome height
-    // unscaled) BEFORE ApplyActions() runs ScaleWindowGeometry(), so shrinking
-    // down to 75% works cleanly and no zoom level can crush tabs into scrollbars.
+    // Scale minimum window limits strictly against COMMITTED zoom (never during
+    // an uncommitted live slider/wheel preview, which would otherwise force XPLM
+    // to resize the window immediately and bypass the zoom_commit_delay_sec
+    // debounce ratchet!). Update right BEFORE ApplyActions() runs
+    // ScaleWindowGeometry() on act.zoom_committed.
+    if (act.zoom_committed)
     {
-        const float targetZoom = act.zoom_committed ? act.to_zoom : chrome.GetZoom();
+        mCommittedZoom = act.to_zoom;
+    }
+    {
         const int chromeH = (act.measured_chrome_h > 0.0f)
                                 ? static_cast<int>(std::ceil(act.measured_chrome_h))
                                 : ((GetUnscaledChromeHeight() > 0) ? GetUnscaledChromeHeight() : 62);
-        const int reqMinH = chromeH + static_cast<int>(std::ceil(542.0f * targetZoom));
+        const int reqMinH = chromeH + static_cast<int>(std::ceil(542.0f * mCommittedZoom));
         const float padX = ImGui::GetStyle().WindowPadding.x * 2.0f;
         const float chromeMinW = ImGui::CalcChromeMinWidth(mChromeConfig, &host) + padX;
         const int reqMinW = (std::max)(static_cast<int>(std::ceil(chromeMinW)),
-                                       static_cast<int>(std::ceil(720.0f * targetZoom)));
+                                       static_cast<int>(std::ceil(720.0f * mCommittedZoom)));
         const int reqMaxW = (std::max)(1600, reqMinW + 400);
         const int reqMaxH = (std::max)(1200, reqMinH + 300);
         int curMinW = 0, curMinH = 0, curMaxW = 0, curMaxH = 0;
