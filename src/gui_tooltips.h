@@ -282,32 +282,32 @@ static const char *save_liv_tooltip =
     MAN_REF("5");
 
 static const char *reset_liv_tooltip =
-    "<badge=#b86e00>RESET</badge> Remove the airline (livery) configuration. Falls back to the aircraft configuration if present, or plugin defaults."
+    "<badge=#1e5f99>RESET AIRLINE</badge> Remove the airline (livery) configuration. Falls back to the aircraft configuration if present, or plugin defaults."
     MAN_REF("5");
 
 #ifdef	XRAAS_IS_EMBEDDED
 static const char *save_acf_tooltip =
-    "<badge=#1e5f99>AIRCRAFT</badge> Save the current aircraft configuration. Applied whenever no livery-specific configuration exists."
+    "<badge=#2e7d32>AIRCRAFT</badge> Save the current aircraft configuration. Applied whenever no livery-specific configuration exists."
     MAN_REF("5");
 
 static const char *reset_acf_tooltip =
-    "<badge=#b86e00>RESET</badge> Reset the aircraft configuration to defaults. If an airline configuration exists, it will still take precedence."
+    "<badge=#2e7d32>RESET AIRCRAFT</badge> Reset the aircraft configuration to defaults. If an airline configuration exists, it will still take precedence."
     MAN_REF("5");
 #else	/* !XRAAS_IS_EMBEDDED */
 static const char *save_acf_tooltip =
-    "<badge=#1e5f99>AIRCRAFT</badge> Save the current settings for the **currently loaded aircraft** only."
+    "<badge=#2e7d32>AIRCRAFT</badge> Save the current settings for the **currently loaded aircraft** only."
     MAN_REF("5");
 
 static const char *reset_acf_tooltip =
-    "<badge=#b86e00>RESET</badge> Remove the aircraft-specific configuration. Falls back to the global configuration if present, or plugin defaults."
+    "<badge=#2e7d32>RESET AIRCRAFT</badge> Remove the aircraft-specific configuration. Falls back to the global configuration if present, or plugin defaults."
     MAN_REF("5");
 
 static const char *save_glob_tooltip =
-    "<badge=#1e5f99>GLOBAL</badge> Save as the **global** default applied to any aircraft that does not have its own aircraft-specific configuration."
+    "<badge=#607d8b>GLOBAL</badge> Save as the **global** default applied to any aircraft that does not have its own aircraft-specific configuration."
     MAN_REF("5");
 
 static const char *reset_glob_tooltip =
-    "<badge=#b86e00>RESET</badge> Reset the global configuration back to factory defaults _(aircraft-specific configs remain unaffected)_."
+    "<badge=#607d8b>RESET GLOBAL</badge> Reset the global configuration back to factory defaults _(aircraft-specific configs remain unaffected)_."
     MAN_REF("5");
 #endif	/* !XRAAS_IS_EMBEDDED */
 

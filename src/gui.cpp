@@ -45,6 +45,7 @@
 #include "dbg_gui.h"
 #include "init_msg.h"
 #include "nd_alert.h"
+#include "snd_sys.h"
 #include "xraas2.h"
 #include "xraas_cfg.h"
 
@@ -881,12 +882,18 @@ void SettingsWindow::buildPreferencesContent()
                 CHECK_BOX_INLINE(speak_units, "Speak units", speak_units_tooltip);
                 {
                     bool _val = (config.say_deep_landing != B_FALSE);
+                    const float rowY = ImGui::GetCursorPosY();
                     if (ImGui::MouseWheelCheckbox("##say_deep_landing", &_val))
                         config.say_deep_landing = _val ? B_TRUE : B_FALSE;
                     Tooltip(say_deep_landing_tooltip);
                     ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
                     ImGui::BeginGroup();
-                    ImGui::Markdown::Text("Say: <big><badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge></big>");
+                    // Align "Say:" baseline cleanly with the <big> cockpit badge
+                    ImGui::SetCursorPosY(rowY + std::round(1.5f * zoom));
+                    ImGui::TextUnformatted("Say:");
+                    ImGui::SameLine(0.0f, std::round(5.0f * zoom));
+                    ImGui::SetCursorPosY(rowY);
+                    ImGui::Markdown::Text("<big><badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge></big>");
                     ImGui::EndGroup();
                     ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
                     if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
@@ -894,6 +901,28 @@ void SettingsWindow::buildPreferencesContent()
                         config.say_deep_landing = !config.say_deep_landing;
                     }
                     Tooltip(say_deep_landing_tooltip);
+                    ImGui::SameLine(0.0f, std::round(6.0f * zoom));
+                    ImGui::SetCursorPosY(rowY);
+                    ImGui::BeginDisabled(!xraas_inited);
+                    const float spkSz = ImGui::GetFrameHeight();
+                    if (ImGui::ButtonLink(ICON_FA_VOLUME_UP "##preview_deep_landing", ImVec2(spkSz + 4.0f, spkSz)))
+                    {
+                        msg_type_t *m = static_cast<msg_type_t *>(malloc(sizeof(msg_type_t)));
+                        if (m)
+                        {
+                            *m = config.say_deep_landing ? DEEP_LAND_MSG : LONG_LAND_MSG;
+                            play_msg(m, 1, MSG_PRIO_HIGH);
+                        }
+                    }
+                    ImGui::EndDisabled();
+                    const bool spkHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+                    ImGui::TimedTooltip::TextMDProxy(
+                        ImGui::GetID("##preview_deep_landing_tip"), spkHov, "%s",
+                        xraas_inited
+                            ? (config.say_deep_landing
+                                   ? "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> callout."
+                                   : "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> callout.")
+                            : "### Audio Preview\n_Load a compatible aircraft with X-RAAS active to preview spoken callouts._");
                 }
 #if LIN
                 ImGui::BeginDisabled();
@@ -1167,14 +1196,37 @@ void SettingsWindow::buildPreferencesContent()
                 ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - w) * 0.5f);
             return ImGui::Markdown::Button(label, ImVec2(w, 0), tip ? tip : "");
         };
+        auto drawScopedButton = [&](const char *label, float w, const char *tip,
+                                    const ImVec4 &colBtn, const ImVec4 &colHov,
+                                    const ImVec4 &colAct, const ImVec4 &colTxt) -> bool {
+            ImGui::PushStyleColor(ImGuiCol_Button, colBtn);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, colHov);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, colAct);
+            ImGui::PushStyleColor(ImGuiCol_Text, colTxt);
+            const bool clicked = drawCenteredButton(label, w, tip);
+            ImGui::PopStyleColor(4);
+            return clicked;
+        };
+
+        const ImVec4 kAirlineBtn(0.118f, 0.373f, 0.600f, 1.0f);
+        const ImVec4 kAirlineHov(0.157f, 0.455f, 0.725f, 1.0f);
+        const ImVec4 kAirlineAct(0.094f, 0.306f, 0.490f, 1.0f);
+        const ImVec4 kAircraftBtn(0.180f, 0.490f, 0.196f, 1.0f);
+        const ImVec4 kAircraftHov(0.224f, 0.580f, 0.243f, 1.0f);
+        const ImVec4 kAircraftAct(0.141f, 0.388f, 0.153f, 1.0f);
+        const ImVec4 kWhiteTxt(1.0f, 1.0f, 1.0f, 1.0f);
+        const ImVec4 kInfoBtn(0.831f, 0.647f, 0.125f, 1.0f);
+        const ImVec4 kInfoHov(0.910f, 0.725f, 0.188f, 1.0f);
+        const ImVec4 kInfoAct(0.722f, 0.545f, 0.082f, 1.0f);
+        const ImVec4 kInfoTxt(0.08f, 0.08f, 0.08f, 1.0f);
 
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        if (drawCenteredButton(
+        if (drawScopedButton(
                 (config.cfg_type == CONFIG_TARGET_LIVERY)
-                    ? ICON_FA_SAVE " Save Airline <pill=#2e7d32>ACTIVE</pill>###save_airline"
+                    ? ICON_FA_SAVE " Save Airline <pill=#0f2c47 fg=#7ef59b>ACTIVE</pill>###save_airline"
                     : ICON_FA_SAVE " Save Airline###save_airline",
-                saveBtnW, save_liv_tooltip))
+                saveBtnW, save_liv_tooltip, kAirlineBtn, kAirlineHov, kAirlineAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_LIVERY);
             LoadConfig();
@@ -1231,7 +1283,8 @@ void SettingsWindow::buildPreferencesContent()
             }
         }
         ImGui::TableNextColumn();
-        if (drawCenteredButton(ICON_FA_UNDO " Reset Airline###reset_airline", resetBtnW, reset_liv_tooltip))
+        if (drawScopedButton(ICON_FA_UNDO " Reset Airline###reset_airline", resetBtnW,
+                             reset_liv_tooltip, kAirlineBtn, kAirlineHov, kAirlineAct, kWhiteTxt))
         {
             reset_config(CONFIG_TARGET_LIVERY);
             LoadConfig();
@@ -1241,11 +1294,11 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (drawCenteredButton(
+        if (drawScopedButton(
                 (config.cfg_type == CONFIG_TARGET_GLOBAL)
-                    ? ICON_FA_SAVE " Save Config <pill=#2e7d32>ACTIVE</pill>###save_cfg"
+                    ? ICON_FA_SAVE " Save Config <pill=#143d16 fg=#9effb0>ACTIVE</pill>###save_cfg"
                     : ICON_FA_SAVE " Save Config###save_cfg",
-                saveBtnW, save_acf_tooltip))
+                saveBtnW, save_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -1253,7 +1306,8 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (drawCenteredButton(ICON_FA_UNDO " Reset Config###reset_cfg", resetBtnW, reset_acf_tooltip))
+        if (drawScopedButton(ICON_FA_UNDO " Reset Config###reset_cfg", resetBtnW,
+                             reset_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
@@ -1263,11 +1317,11 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
-        if (drawCenteredButton(
+        if (drawScopedButton(
                 (config.cfg_type == CONFIG_TARGET_AIRCRAFT)
-                    ? ICON_FA_SAVE " Save Aircraft <pill=#2e7d32>ACTIVE</pill>###save_aircraft"
+                    ? ICON_FA_SAVE " Save Aircraft <pill=#143d16 fg=#9effb0>ACTIVE</pill>###save_aircraft"
                     : ICON_FA_SAVE " Save Aircraft###save_aircraft",
-                saveBtnW, save_acf_tooltip))
+                saveBtnW, save_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
@@ -1275,15 +1329,13 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::EndDisabled();
         ImGui::TableNextColumn();
         {
-            const char *helpLabel = ICON_FA_QUESTION_CIRCLE " Config Scopes###cfg_scopes_help";
-            const float avail = ImGui::GetContentRegionAvail().x;
-            const float hBtnW = ImGui::CalcTextSize(ICON_FA_QUESTION_CIRCLE " Config Scopes").x +
+            const char *helpLabel = ICON_FA_QUESTION_CIRCLE " Configuration Scopes###cfg_scopes_help";
+            const float hBtnW = ImGui::CalcTextSize(ICON_FA_QUESTION_CIRCLE " Configuration Scopes").x +
                                 ImGui::GetStyle().FramePadding.x * 2.0f + 8.0f;
-            if (avail > hBtnW)
-                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - hBtnW) * 0.5f);
-            if (ImGui::Markdown::Button(
-                    helpLabel, ImVec2(hBtnW, 0),
-                    "Click to open an interactive **Configuration Scopes** reference card (Chapter 5)."))
+            if (drawScopedButton(
+                    helpLabel, hBtnW,
+                    "Click to open an interactive **Configuration Scopes** reference card (Chapter 5).",
+                    kInfoBtn, kInfoHov, kInfoAct, kInfoTxt))
             {
                 mCfgHelpOpen = !mCfgHelpOpen;
             }
@@ -1292,7 +1344,8 @@ void SettingsWindow::buildPreferencesContent()
         }
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
-        if (drawCenteredButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW, reset_acf_tooltip))
+        if (drawScopedButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW,
+                             reset_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             reset_config(CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
@@ -1328,8 +1381,7 @@ void SettingsWindow::buildPreferencesContent()
     if (mCfgHelpOpen)
     {
         ImGui::InfoBoxConfig ib;
-        ib.header.title = "Configuration Hierarchy";
-        ib.header.icon_name = "info";
+        ib.header.title = ICON_FA_INFO_CIRCLE " Configuration Hierarchy";
         ib.header.badge_text = "Ch. 5";
         ib.header.right_status_badge =
             (config.cfg_type == CONFIG_TARGET_LIVERY)     ? "ACTIVE: AIRLINE"
@@ -1352,7 +1404,7 @@ void SettingsWindow::buildPreferencesContent()
             ImGui::Separator();
             ImGui::Spacing();
             if (ImGui::Markdown::Button(
-                    ICON_FA_BOOK " Open User Manual (Chapter 5)###open_ch5_manual",
+                    ICON_FA_BOOK_OPEN " Open User Manual (Chapter 5)###open_ch5_manual",
                     ImVec2(0.0f, 0.0f),
                     "Preview hook for the upcoming in-sim `ImgDocWindow` Markdown manual."))
             {
