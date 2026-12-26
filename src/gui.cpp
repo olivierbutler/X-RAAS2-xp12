@@ -119,8 +119,8 @@ enum
     RECREATE_CACHE_CMD
 };
 
-#define MAIN_WINDOW_W 800
-#define MAIN_WINDOW_H 604
+#define MAIN_WINDOW_W 818
+#define MAIN_WINDOW_H 608
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
@@ -523,6 +523,20 @@ ImGuiWindowFlags_ SettingsWindow::beforeBegin()
         ImgWindowChrome::MakeHost(*this, IsResizableDecoration(), true,
                                   WindowAnchor::TopLeft(), 0.0f);
     ImgWindowChrome::ApplyWindowBgAlpha(host, chrome);
+
+    // Clear ImgWindow's in-sim self-resize grab borders (left/right/bottom = 15px,
+    // top = 5px) so Row-1 [X] Close and [Pop-Out] buttons sit 100% inside ImGui's
+    // interactive content area (matches FWLLuiGeeWindow.cpp / ImgDocWindow.h).
+    ImGuiStyle &st = ImGui::GetStyle();
+    if (GetWindowDecoration() == xplm_WindowDecorationSelfDecoratedResizable)
+    {
+        st.WindowPadding = IsInsideSim() ? ImVec2(17.0f, 10.0f) : ImVec2(8.0f, 8.0f);
+    }
+    else
+    {
+        st.WindowPadding = ImVec2(8.0f, 8.0f);
+    }
+
     return static_cast<ImGuiWindowFlags_>(ImGuiWindowFlags_NoScrollbar |
                                           ImGuiWindowFlags_NoScrollWithMouse);
 }
@@ -551,12 +565,13 @@ void SettingsWindow::buildInterface()
     {
         const int chromeH = (act.measured_chrome_h > 0.0f)
                                 ? static_cast<int>(std::ceil(act.measured_chrome_h))
-                                : ((GetUnscaledChromeHeight() > 0) ? GetUnscaledChromeHeight() : 62);
-        const int reqMinH = chromeH + static_cast<int>(std::ceil(542.0f * mCommittedZoom));
-        const float padX = ImGui::GetStyle().WindowPadding.x * 2.0f;
+                                : ((GetUnscaledChromeHeight() > 0) ? GetUnscaledChromeHeight() : 64);
+        const ImGuiStyle &st = ImGui::GetStyle();
+        const int reqMinH = chromeH + static_cast<int>(std::ceil(534.0f * mCommittedZoom + st.WindowPadding.y));
+        const float padX = st.WindowPadding.x * 2.0f;
         const float chromeMinW = ImGui::CalcChromeMinWidth(mChromeConfig, &host) + padX;
         const int reqMinW = (std::max)(static_cast<int>(std::ceil(chromeMinW)),
-                                       static_cast<int>(std::ceil(720.0f * mCommittedZoom)));
+                                       static_cast<int>(std::ceil(720.0f * mCommittedZoom + padX)));
         const int reqMaxW = (std::max)(1600, reqMinW + 400);
         const int reqMaxH = (std::max)(1200, reqMinH + 300);
         int curMinW = 0, curMinH = 0, curMaxW = 0, curMaxH = 0;
@@ -629,7 +644,7 @@ void SettingsWindow::buildPreferencesContent()
     const ImGuiStyle &baseStyle = ImGui::GetStyle();
     const float scaledFramePadY = (std::max)(1.0f, std::floor(baseStyle.FramePadding.y * zoom));
     const float scaledItemSpY   = (std::max)(1.0f, std::floor(baseStyle.ItemSpacing.y * zoom));
-    const float scaledWinPadY   = (std::max)(2.0f, std::floor(baseStyle.WindowPadding.y * zoom));
+    const float scaledWinPadY   = (std::max)(2.0f, std::floor(8.0f * zoom));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ROUNDED);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(baseStyle.FramePadding.x, scaledFramePadY));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(baseStyle.ItemSpacing.x, scaledItemSpY));
@@ -842,7 +857,7 @@ void SettingsWindow::buildPreferencesContent()
         {
             const float tabChildHeight =
                 (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea1", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
             ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.0f, std::floor(3.0f * zoom))));
@@ -919,7 +934,7 @@ void SettingsWindow::buildPreferencesContent()
         {
             const float tabChildHeight =
                 (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea2", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
             ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
@@ -992,7 +1007,7 @@ void SettingsWindow::buildPreferencesContent()
         {
             const float tabChildHeight =
                 (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(baseStyle.WindowPadding.x, scaledWinPadY));
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea3", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
             ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(14.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
