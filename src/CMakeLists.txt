@@ -292,6 +292,8 @@ elseif(WIN32)
 		"-lwinmm"
 		"-ldbghelp"
 		"-lpsapi"
+		"-lbcrypt"
+		"-lcrypt32"
 		"-lpthread"
 	)
 else()

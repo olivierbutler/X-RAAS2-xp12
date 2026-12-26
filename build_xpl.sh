@@ -8,27 +8,14 @@
 # 1.0 of the CDDL.
 #
 # A full copy of the text of the CDDL should have accompanied this
-# source.  A copy of the CDDL is also available via the Internet at
+# source.  A copy of the text of the CDDL is also available via the Internet at
 # http://www.illumos.org/license/CDDL.
 #
 # CDDL HEADER END
 
 # Copyright 2022 Saso Kiselkov. All rights reserved.
 
-# Invoke this script to build X-RAAS2 for both Windows and Linux, 64-bit
-# flavors. Install the necessary mingw cross-compile utilities first.
-# On Linux also do "apt install libopenal-dev:x86_64".
-
-# Invoke this script to build X-RAAS2 for Mac 64-bit flavor.
-# Make sure also to install macports's qt5-qtcreator package and
-# have `qmake' available in your $PATH.
-
 #########################################################################
-# Set here the correct paths
-# docker's interval path /xpl_dev is mapped one level up the current folder
-# the libacfutils folder is expected to be at the same level of this projet, if not
-# modify docket-compose.yml accordingly. 
-
 # Host folders         | Internal docker folders
 # ---------------------|---------------------
 # ../projets/          | /xpl_dev/
@@ -36,10 +23,11 @@
 # └── X-RAAS2-xp12/    | └── X-RAAS2-xp12/
 
 PROJECT_PATH='X-RAAS2-xp12'
-ACFLIB_PATH='libacfutils' 
 #########################################################################
 
-embed=no
+CMAKE_OPTS_COMMON="-DCMAKE_BUILD_TYPE=Release"
+
+embed=OFF
 embed_suffix=''
 acf_type=0
 full=''
@@ -50,18 +38,18 @@ while getopts "fdeht:" opt; do
 	f)
 		if [[ $(uname) = "Darwin" ]]; then
 			full=1
-		else 
+		else
 			echo "Option ignored when compiling from linux host"
 		fi
-	    ;;	
+		;;
 	d)
-	    nodoc=yes
-	    ;;	
+		nodoc=yes
+		;;
 	e)
-		embed=yes
+		embed=ON
 		embed_suffix="_embed"
 		;;
-	t) 
+	t)
 		case "$OPTARG" in
 			FF_A320)
 				acf_type=1
@@ -73,27 +61,20 @@ while getopts "fdeht:" opt; do
 				exit 1
 				;;
 		esac
-		embed=yes
+		embed=ON
 		;;
 	h)
 		cat << EOF
 Usage: $0 [-fdeh] [-t <acf_type>]
 Options:
-	-f : (macOS-only) Cross-compile to linux and window
+	-f : (macOS-only) Cross-compile to linux and windows
 		using the docker image provided by docker-compose.yml.
 		See README-docker.md for more information.
-    -d : Continue even if the documentation build failed. Useful if you don't
-       have pdfTeX installed and just want to test build.
-  	-e : Build an embeddable version of X-RAAS. Embeddable versions auto-inhibit
-       when a globally installed version of X-RAAS is detected to prevent
-       duplicated annunciations. Embeddable versions also relocate their config
-       files and data cache so that they don't interfere with a global version.
-  	-t <acf_type>: Build an embeddable version specifically geared towards a
-       particular aircraft model. This implies "-e". Currently supported
-       aircraft models are:
-       *) FF_A320 : The FlightFactor Airbus A320-200. The resulting plugin
-                    will be named simply "X-RAAS2".
-  	-h : Show this help screen.
+	-d : Continue even if the documentation build failed.
+	-e : Build an embeddable version of X-RAAS.
+	-t <acf_type>: Build an embeddable version for a specific aircraft:
+	   *) FF_A320 : FlightFactor Airbus A320-200.
+	-h : Show this help screen and exit.
 EOF
 		exit
 		;;
@@ -109,65 +90,43 @@ if [[ "$#" -ge $OPTIND ]]; then
 	exit 1
 fi
 
-LIBACFUTILS="$(qmake -query LIBACFUTILS)"
+set -e
 
-rm -rf output
-mkdir -p output/64
-mkdir -p 64
-cd output
+HOST_OS="$(uname)"
+if [[ "$HOST_OS" = "Darwin" ]]; then
+	NCPU_COUNT=$(sysctl -n hw.ncpu 2>/dev/null || echo 1)
+	NCPUS=$(( NCPU_COUNT + 1 ))
+else
+	NCPUS=$(( $(grep 'processor[[:space:]]\+:' /proc/cpuinfo | wc -l) + 1 ))
+fi
 
 YEAR=$(date +%Y)
+CMAKE_OPTS="$CMAKE_OPTS_COMMON -DXRAAS_EMBED=${embed} -DACF_TYPE=${acf_type} -DCOPYRIGHT_YEAR=${YEAR}"
 
-
-case "$(uname)" in
+case "$HOST_OS" in
 Linux)
-	set -e
-	rm -f ../64/win.xpl
-	qmake -set CROSS_COMPILE x86_64-w64-mingw32- && \
-		qmake -set XRAAS_EMBED $embed && \
-		qmake -set ACF_TYPE "$acf_type" && \
-		qmake -set CURRENT_YEAR "$YEAR" && \
-		qmake -set NOERRORS 1 && \
-		qmake -spec win32-g++ ../qmake.pro && \
-		make -j $NCPUS && \
-		mv debug/win.xpl1.dll ../64/win.xpl
-		strip ../64/win.xpl
-	if [ $? != 0 ] ; then
-	exit
-	fi
+	rm -rf build-win build-lin
+	cmake -S . -B build-win $CMAKE_OPTS \
+	    -DCMAKE_TOOLCHAIN_FILE=src/XCompile.cmake \
+	    -DHOST=x86_64-w64-mingw32
+	cmake --build build-win -j"${NCPUS}"
+	rm -f win_x64/libX-RAAS2.xpl.dll.a
 
-	make distclean > /dev/null
-	#mkdir -p output/64
-	rm -f ../64/lin.xpl
-	qmake -set XRAAS_EMBED $embed && \
-	qmake -set ACF_TYPE "$acf_type" && \
-	qmake -set CURRENT_YEAR "$YEAR" && \
-	qmake -set NOERRORS 1 && \
-	qmake -spec linux-g++-64 ../qmake.pro && \
-	make -j $NCPUS && \
-	mv liblin.xpl.so ../64/lin.xpl
-	strip ../64/lin.xpl
-	if [ $? != 0 ] ; then
-	exit
-	fi
-	set +e
+	cmake -S . -B build-lin $CMAKE_OPTS
+	cmake --build build-lin -j"${NCPUS}"
+
+	x86_64-w64-mingw32-strip win_x64/X-RAAS2.xpl
+	strip lin_x64/X-RAAS2.xpl
+	mkdir -p "X-RAAS2${embed_suffix}"
+	cp -r win_x64 lin_x64 "X-RAAS2${embed_suffix}/"
 	;;
 Darwin)
-	# We'll try to build on N+1 CPUs we have available. The extra +1 is to allow
-	# for one make instance to be blocking on disk.
-	NCPUS=$(( $(sysctl -n hw.ncpu) + 1 ))
-	rm -f ../64/mac.xpl
-	qmake -set XRAAS_EMBED $embed && \
-	qmake -set ACF_TYPE "$acf_type" && \
-	qmake -set CURRENT_YEAR "$YEAR" && \
-	qmake -set NOERRORS 1 && \
-	qmake -spec macx-clang ../qmake.pro && \
-	make -j $NCPUS && \
-	mv libmac.xpl.dylib ../64/mac.xpl
-	strip -x ../64/mac.xpl
-	if [ $? != 0 ] ; then
-	exit
-	fi
+	rm -rf build-mac
+	cmake -S . -B build-mac $CMAKE_OPTS -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+	cmake --build build-mac -j"${NCPUS}"
+	strip -x mac_x64/X-RAAS2.xpl
+	mkdir -p "X-RAAS2${embed_suffix}"
+	cp -r mac_x64 "X-RAAS2${embed_suffix}/"
 	;;
 *)
 	echo "Unsupported platform" >&2
@@ -175,7 +134,8 @@ Darwin)
 	;;
 esac
 
-cd ..
+set +e
+
 if [ "$full" ]; then
-	docker compose run --rm win-lin-build bash -c 'qmake -set LIBACFUTILS /xpl_dev/'${ACFLIB_PATH}' && cd '${PROJECT_PATH}' && ./build_xpl.sh "$@"' -- "$@"
+	docker compose run --rm win-lin-build bash -c 'cd '${PROJECT_PATH}' && ./build_xpl.sh "$@"' -- "$@"
 fi
