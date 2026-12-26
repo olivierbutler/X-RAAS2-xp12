@@ -328,12 +328,45 @@ jobs:
           name: binaries-mac
           path: X-RAAS2/mac_x64
 
+      - name: Generate & verify X-RAAS2 Markdown-to-PDF manuals
+        run: |
+          set -euxo pipefail
+          python3 -m pip install --quiet reportlab pillow pypdf
+          VER="$(git describe --abbrev=0 --tags 2>/dev/null || echo v2.8)"
+          python3 src/ImgWindow/contrib/ImGee/tools/generate_manual.py \
+            --output "Documentation/X-RAAS2_User_Manual.pdf" \
+            --title "X-RAAS 2.8 User Manual" \
+            --subtitle "Runway Awareness and Advisory System for X-Plane -- ${VER}" \
+            --header "X-RAAS2 User Manual -- ${VER}" \
+            --footer "X-RAAS2 for X-Plane -- S. Kiselkov & O. Butler" \
+            "Documentation/X-RAAS2_User_Manual.md"
+          python3 src/ImgWindow/contrib/ImGee/tools/generate_manual.py \
+            --output "Documentation/AvionicsIntegrationGuide.pdf" \
+            --title "X-RAAS 2 Avionics Integration Guide" \
+            --subtitle "Developer & Cockpit Builder Reference -- ${VER}" \
+            --header "X-RAAS2 Avionics Integration Guide -- ${VER}" \
+            --footer "X-RAAS2 for X-Plane -- S. Kiselkov & O. Butler" \
+            "Documentation/AvionicsIntegrationGuide.md"
+          python3 - <<'EOF'
+          import sys, pypdf
+          for path in ("Documentation/X-RAAS2_User_Manual.pdf", "Documentation/AvionicsIntegrationGuide.pdf"):
+              r = pypdf.PdfReader(path)
+              print(f"Verified {path}: {len(r.pages)} pages, {len(r.outline)} outline entries")
+              assert len(r.pages) >= 2, f"{path} unexpectedly short"
+              full = "\n".join((p.extract_text() or "") for p in r.pages)
+              for bad in ("ImGee: Modern Ergonomic UI Toolkit", "##### ", "[badge=", "[pill="):
+                  if bad in full:
+                      print(f"ERROR in {path}: found {bad!r}", file=sys.stderr)
+                      sys.exit(1)
+          EOF
+
       - name: Assemble X-RAAS2 release payload & zip
         run: |
           set -euxo pipefail
           mkdir -p X-RAAS2/Documentation/api/python \
                    X-RAAS2/Documentation/api/lua \
                    X-RAAS2/Documentation/api/c \
+                   X-RAAS2/Documentation/images \
                    X-RAAS2/Documentation/sample-config \
                    X-RAAS2/data/fonts/Aileron \
                    X-RAAS2/data/fonts/ShareTechMono \
@@ -341,6 +374,12 @@ jobs:
                    X-RAAS2/data/msgs/male
 
           cp -p COPYING X-RAAS2/Documentation/
+          cp -p Documentation/X-RAAS2_User_Manual.md \
+                Documentation/X-RAAS2_User_Manual.pdf \
+                Documentation/AvionicsIntegrationGuide.md \
+                Documentation/AvionicsIntegrationGuide.pdf \
+                X-RAAS2/Documentation/
+          cp -p Documentation/images/* X-RAAS2/Documentation/images/
           cp -p api/COPYING X-RAAS2/Documentation/api/
           cp -p api/python/XRAAS_ND_msg_decode.py api/python/test_sample.py X-RAAS2/Documentation/api/python/
           cp -p api/lua/test_sample.lua api/lua/XRAAS_ND_msg_decode.lua X-RAAS2/Documentation/api/lua/

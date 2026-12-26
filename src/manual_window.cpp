@@ -1,0 +1,184 @@
+/*
+ * CDDL HEADER START
+ *
+ * This file and its contents are subject to the terms of the
+ * Common Development and Distribution License, Version 1.0 only
+ * (the "License").  You may not use this file in compliance
+ * with the License.
+ *
+ * You can obtain a copy of the license in the file COPYING
+ * or http://www.opensource.org/licenses/CDDL-1.0.
+ * See the License for the specific language governing permissions
+ * and limitations under the License.
+ *
+ * CDDL HEADER END
+ */
+
+#include "manual_window.h"
+#include "xp_img_window.h"
+#include "contrib/ImgDocWindow.h"
+
+#include <memory>
+#include <string>
+
+namespace {
+
+XPLMMenuID g_docs_menu = nullptr;
+int g_user_manual_item = -1;
+int g_avionics_guide_item = -1;
+
+void sync_menu_check(int item_idx, bool visible)
+{
+	if (g_docs_menu != nullptr && item_idx >= 0) {
+		XPLMCheckMenuItem(g_docs_menu, item_idx,
+		    visible ? xplm_Menu_Checked : xplm_Menu_Unchecked);
+	}
+}
+
+class XRaasDocWindow final : public ImgDocWindow {
+public:
+	XRaasDocWindow(const std::string &title, const std::string &mdRelPath,
+	    const std::string &pdfRelPath, int *menuItemPtr)
+	    : ImgDocWindow(title, 780, 680)
+	    , mMenuItemPtr(menuItemPtr)
+	{
+		SetFallbackMarkdown(
+		    "# " + title + "\n\n"
+		    "> [!WARNING]\n"
+		    "> `" + mdRelPath + "` was not found inside the X-RAAS2 plugin folder.\n\n"
+		    "Please make sure the complete `X-RAAS2/Documentation/` folder "
+		    "(including Markdown guides, `images/`, and companion PDFs) is installed.\n");
+		LoadMarkdownFile(mdRelPath);
+		SetCompanionPdfPath(pdfRelPath);
+		SetAutoReloadOnDiskChange(true);
+
+		// Never trap X-Plane cockpit hotkeys on passive clicks inside documentation.
+		SetCaptureKeyboardOnMouseFocus(false);
+		auto &cfg = GetViewerConfig();
+		cfg.showSearchButton = true;
+		cfg.enableSearchShortcut = false;
+
+		SetTransparentHud(true);
+		SetWindowOpacity(0.92f);
+		SetTheme(static_cast<int>(ImGui::DocumentViewerTheme_Charcoal));
+	}
+
+protected:
+	void onDocumentClosed() override
+	{
+		if (mMenuItemPtr != nullptr) {
+			sync_menu_check(*mMenuItemPtr, false);
+		}
+	}
+
+private:
+	int *mMenuItemPtr = nullptr;
+};
+
+std::unique_ptr<XRaasDocWindow> g_user_manual_win;
+std::unique_ptr<XRaasDocWindow> g_avionics_guide_win;
+
+XRaasDocWindow *ensure_user_manual()
+{
+	if (!g_user_manual_win) {
+		if (!XPImgWindowInit()) {
+			return nullptr;
+		}
+		g_user_manual_win = std::make_unique<XRaasDocWindow>(
+		    "X-RAAS 2.8 User Manual",
+		    "Documentation/X-RAAS2_User_Manual.md",
+		    "Documentation/X-RAAS2_User_Manual.pdf",
+		    &g_user_manual_item);
+	}
+	return g_user_manual_win.get();
+}
+
+XRaasDocWindow *ensure_avionics_guide()
+{
+	if (!g_avionics_guide_win) {
+		if (!XPImgWindowInit()) {
+			return nullptr;
+		}
+		g_avionics_guide_win = std::make_unique<XRaasDocWindow>(
+		    "X-RAAS 2 Avionics Integration Guide",
+		    "Documentation/AvionicsIntegrationGuide.md",
+		    "Documentation/AvionicsIntegrationGuide.pdf",
+		    &g_avionics_guide_item);
+	}
+	return g_avionics_guide_win.get();
+}
+
+} // namespace
+
+extern "C" {
+
+void manual_window_open_user_manual(const char *anchor)
+{
+	XRaasDocWindow *win = ensure_user_manual();
+	if (!win) {
+		return;
+	}
+	win->SetVisible(true);
+	win->BringWindowToFront();
+	if (anchor != nullptr && anchor[0] != '\0') {
+		win->JumpToAnchor(anchor);
+	}
+	sync_menu_check(g_user_manual_item, true);
+}
+
+void manual_window_toggle_user_manual(void)
+{
+	if (g_user_manual_win && g_user_manual_win->GetVisible()) {
+		g_user_manual_win->SetVisible(false);
+		sync_menu_check(g_user_manual_item, false);
+		return;
+	}
+	manual_window_open_user_manual(nullptr);
+}
+
+void manual_window_open_avionics_guide(const char *anchor)
+{
+	XRaasDocWindow *win = ensure_avionics_guide();
+	if (!win) {
+		return;
+	}
+	win->SetVisible(true);
+	win->BringWindowToFront();
+	if (anchor != nullptr && anchor[0] != '\0') {
+		win->JumpToAnchor(anchor);
+	}
+	sync_menu_check(g_avionics_guide_item, true);
+}
+
+void manual_window_toggle_avionics_guide(void)
+{
+	if (g_avionics_guide_win && g_avionics_guide_win->GetVisible()) {
+		g_avionics_guide_win->SetVisible(false);
+		sync_menu_check(g_avionics_guide_item, false);
+		return;
+	}
+	manual_window_open_avionics_guide(nullptr);
+}
+
+void manual_window_set_menu_items(XPLMMenuID menu, int user_manual_item,
+    int avionics_guide_item)
+{
+	g_docs_menu = menu;
+	g_user_manual_item = user_manual_item;
+	g_avionics_guide_item = avionics_guide_item;
+	sync_menu_check(g_user_manual_item,
+	    g_user_manual_win && g_user_manual_win->GetVisible());
+	sync_menu_check(g_avionics_guide_item,
+	    g_avionics_guide_win && g_avionics_guide_win->GetVisible());
+}
+
+void manual_window_fini(void)
+{
+	g_docs_menu = nullptr;
+	g_user_manual_item = -1;
+	g_avionics_guide_item = -1;
+	g_user_manual_win.reset();
+	g_avionics_guide_win.reset();
+}
+
+} // extern "C"

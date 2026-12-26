@@ -51,6 +51,7 @@
 
 #include "xp_img_window.h"
 #include "contrib/ImgWindowChrome.h"
+#include "manual_window.h"
 #include "toast_overlay.h"
 
 #include "gui.h"
@@ -129,10 +130,12 @@ bool imgui_initied = B_FALSE;
 const char *default_font_label = "default (ShareTech)";
 
 static int plugins_menu_item;
-static XPLMMenuID root_menu;
-static int dbg_gui_menu_item;
+static XPLMMenuID root_menu, docs_menu = NULL;
+static int dbg_gui_menu_item, docs_menu_item = -1;
+static int user_manual_menu_item = -1, avionics_guide_menu_item = -1;
 
 static XPLMCommandRef toggle_cfg_gui_cmd = NULL, toggle_dbg_gui_cmd = NULL,
+                      toggle_user_manual_cmd = NULL, toggle_avionics_guide_cmd = NULL,
                       recreate_cache_cmd = NULL, raas_reset_cmd = NULL;
 
 // ## at the beginning of the string is mandatory for imgui
@@ -1401,14 +1404,9 @@ void SettingsWindow::buildPreferencesContent()
             if (ImGui::Markdown::Button(
                     ICON_FA_BOOK_OPEN " Open User Manual (Chapter 5)###open_ch5_manual",
                     ImVec2(0.0f, 0.0f),
-                    "Preview hook for the upcoming in-sim `ImgDocWindow` Markdown manual."))
+                    "Open the searchable in-sim X-RAAS User Manual directly at **Chapter 5: Configuration**."))
             {
-                toast_overlay_post(
-                    "X-RAAS User Manual -- Chapter 5",
-                    "<badge=#1e5f99>PHASE 3 PREVIEW</badge> Interactive in-sim Markdown manual (`ImgDocWindow`) will jump directly to **Chapter 5: Configuration Files** here.",
-                    XRAAS_TOAST_INFO, 2, 6.0f, B_TRUE,
-                    "Hover to pause  --  <icon close /> Dismiss  --  Drag grip or right-drag",
-                    "xraas_manual_preview", B_FALSE);
+                manual_window_open_user_manual("#5-configuration");
                 mCfgHelpOpen = false;
             }
             ImGui::EndInfoBox();
@@ -1637,12 +1635,44 @@ static void create_menu(void)
     XPLMAppendMenuItem(root_menu, RAAS_RESET_CMD_NAME, (void *)RAAS_RESET_CMD, 1);
     XPLMAppendMenuItem(root_menu, RECREATE_CACHE_CMD_NAME,
                        (void *)RECREATE_CACHE_CMD, 1);
+
+    XPLMAppendMenuSeparator(root_menu);
+    docs_menu_item = XPLMAppendMenuItem(root_menu, "View Documentation", NULL, 1);
+    docs_menu = XPLMCreateMenu("View Documentation", root_menu, docs_menu_item,
+                               menu_cb, NULL);
+    user_manual_menu_item = XPLMAppendMenuItemWithCommand(
+        docs_menu, "User Manual (In-Sim)", toggle_user_manual_cmd);
+    avionics_guide_menu_item = XPLMAppendMenuItemWithCommand(
+        docs_menu, "Avionics Integration Guide (In-Sim)",
+        toggle_avionics_guide_cmd);
+    manual_window_set_menu_items(docs_menu, user_manual_menu_item,
+                                 avionics_guide_menu_item);
 }
 
 static void destroy_menu(void)
 {
+    manual_window_set_menu_items(NULL, -1, -1);
+    if (docs_menu != NULL)
+    {
+        XPLMDestroyMenu(docs_menu);
+        docs_menu = NULL;
+    }
     XPLMDestroyMenu(root_menu);
     XPLMRemoveMenuItem(XPLMFindPluginsMenu(), plugins_menu_item);
+}
+
+static int doc_command_cb(XPLMCommandRef cmd, XPLMCommandPhase phase,
+                          void *refcon)
+{
+    UNUSED(refcon);
+    if (phase == xplm_CommandBegin)
+    {
+        if (cmd == toggle_user_manual_cmd)
+            manual_window_toggle_user_manual();
+        else if (cmd == toggle_avionics_guide_cmd)
+            manual_window_toggle_avionics_guide();
+    }
+    return (1);
 }
 
 static int command_cb(XPLMCommandRef cmd, XPLMCommandPhase phase,
@@ -1688,6 +1718,14 @@ static void register_commands(void)
         "xraas/reset", "Resets X-RAAS as if it had been power-cycled");
     XPLMRegisterCommandHandler(raas_reset_cmd, command_cb, 0,
                                (void *)RAAS_RESET_CMD);
+    toggle_user_manual_cmd = XPLMCreateCommand(
+        "xraas/toggle_user_manual",
+        "Open or close the in-sim X-RAAS User Manual");
+    XPLMRegisterCommandHandler(toggle_user_manual_cmd, doc_command_cb, 0, NULL);
+    toggle_avionics_guide_cmd = XPLMCreateCommand(
+        "xraas/toggle_avionics_guide",
+        "Open or close the in-sim X-RAAS Avionics Integration Guide");
+    XPLMRegisterCommandHandler(toggle_avionics_guide_cmd, doc_command_cb, 0, NULL);
 }
 
 static void unregister_commands(void)
@@ -1700,15 +1738,17 @@ static void unregister_commands(void)
                                  (void *)RECREATE_CACHE_CMD);
     XPLMUnregisterCommandHandler(raas_reset_cmd, command_cb, 0,
                                  (void *)RAAS_RESET_CMD);
+    XPLMUnregisterCommandHandler(toggle_user_manual_cmd, doc_command_cb, 0, NULL);
+    XPLMUnregisterCommandHandler(toggle_avionics_guide_cmd, doc_command_cb, 0, NULL);
 }
 
 void gui_init(void)
 {
     if (gui_inited)
         return;
+    register_commands();
     create_menu();
     create_setup_window();
-    register_commands();
     gui_inited = B_TRUE;
 }
 
@@ -1725,6 +1765,7 @@ void gui_fini(void)
 void gui_shutdown(void)
 {
     toast_overlay_fini();
+    manual_window_fini();
     destroy_setup_window();
     if (imgui_initied)
     {

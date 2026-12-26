@@ -59,9 +59,10 @@ DIST_FILES=(
     'api/c/XRAAS_ND_msg_decode.h'	'Documentation/api/c'
     'api/c/XRAAS_ND_msg_decode.c'	'Documentation/api/c'
     'api/c/test_sample.c'		'Documentation/api/c'
-    'Documentation/AvionicsIntegrationGuide/AvionicsIntegrationGuide.pdf' \
-	'Documentation'
-    'Documentation/UserManual/UserManual.pdf'	'Documentation'
+    'Documentation/AvionicsIntegrationGuide.md'		'Documentation'
+    'Documentation/AvionicsIntegrationGuide.pdf'	'Documentation'
+    'Documentation/X-RAAS2_User_Manual.md'		'Documentation'
+    'Documentation/X-RAAS2_User_Manual.pdf'		'Documentation'
     'data/fonts/Aileron/Aileron-Regular.otf'			''
     'data/fonts/Aileron/Aileron-Italic.otf'			''
     'data/fonts/Aileron/Aileron-BoldItalic.otf'			''
@@ -179,7 +180,7 @@ function install_xtra_file() {
 	# API & integration docs, as those are not necessary (we've already
 	# done the integration ourselves).
 	if [ "$acf_type" -ne 0 ] && ( [[ "$FILE" = api/* ]] || \
-	    [[ "$FILE" = *AvionicsIntegrationGuide.pdf* ]] ); then
+	    [[ "$FILE" = *AvionicsIntegrationGuide.* ]] ); then
 		return
 	fi
 	mkdir -p "X-RAAS2${embed_suffix}/$DSTDIR"
@@ -197,15 +198,36 @@ rm -rf X-RAAS2
 rm -rf X-RAAS2_*
 
 source ./build_xpl.sh
-if [[ "$nodoc" == "no" ]] && ! ( cd Documentation && make ) ; then
-	cat << EOF >&2
-Documentation build failed, please make sure you have pdfTeX installed.
-To skip building documentation, use the -d flag.
+ver_tag=$(git describe --abbrev=0 --tags 2>/dev/null || echo "v2.8")
+if [[ "$nodoc" == "no" ]]; then
+	if ! python3 -c "import reportlab, PIL" >/dev/null 2>&1; then
+		cat << EOF >&2
+Documentation PDF build skipped/failed: Python 'reportlab' and 'pillow' are required.
+To skip building documentation PDFs, use the -d flag.
 EOF
-	exit 1
+		exit 1
+	fi
+	python3 src/ImgWindow/contrib/ImGee/tools/generate_manual.py \
+	    --output "Documentation/X-RAAS2_User_Manual.pdf" \
+	    --title "X-RAAS 2.8 User Manual" \
+	    --subtitle "Runway Awareness and Advisory System for X-Plane -- ${ver_tag}" \
+	    --header "X-RAAS2 User Manual -- ${ver_tag}" \
+	    --footer "X-RAAS2 for X-Plane -- S. Kiselkov & O. Butler" \
+	    "Documentation/X-RAAS2_User_Manual.md"
+	python3 src/ImgWindow/contrib/ImGee/tools/generate_manual.py \
+	    --output "Documentation/AvionicsIntegrationGuide.pdf" \
+	    --title "X-RAAS 2 Avionics Integration Guide" \
+	    --subtitle "Developer & Cockpit Builder Reference -- ${ver_tag}" \
+	    --header "X-RAAS2 Avionics Integration Guide -- ${ver_tag}" \
+	    --footer "X-RAAS2 for X-Plane -- S. Kiselkov & O. Butler" \
+	    "Documentation/AvionicsIntegrationGuide.md"
 fi
 
 install_xtra_files
+if [ -d "Documentation/images" ]; then
+	mkdir -p "X-RAAS2${embed_suffix}/Documentation/images"
+	cp -p Documentation/images/* "X-RAAS2${embed_suffix}/Documentation/images/"
+fi
 for DIR in mac_x64 lin_x64 win_x64; do
 	if [ -f "${DIR}/X-RAAS2.xpl" ]; then
 		mkdir -p "X-RAAS2${embed_suffix}/${DIR}"
