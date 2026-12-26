@@ -802,16 +802,16 @@ void SettingsWindow::buildPreferencesContent()
         const float btnW = ImGui::GetFrameHeight();                               \
         const float browseW = btnW + 6.0f;                                        \
         const float fieldW = (std::max)(40.0f, ImGui::GetContentRegionAvail().x - browseW - btnW - 2.0f); \
-        ImGui::SetNextItemWidth(fieldW);                                          \
-        ImGui::InputText("##v", config.var, IM_ARRAYSIZE(config.var));            \
-        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                      \
-        Tooltip(tool_tip);                                                        \
-        ImGui::SameLine(0.0f, 2.0f);                                              \
         if (ImGui::ButtonLink(ICON_FA_FOLDER_OPEN "##browse", ImVec2(browseW, 0.0f))) \
         {                                                                         \
             mFontDialogOpen = true;                                               \
         }                                                                         \
         Tooltip("### Browse Overlay Fonts\nSelect a " CODE_CHIP(".ttf") " or " CODE_CHIP(".otf") " font file inside " CODE_CHIP("data/fonts/") "."); \
+        ImGui::SameLine(0.0f, 2.0f);                                              \
+        ImGui::SetNextItemWidth(fieldW);                                          \
+        ImGui::InputText("##v", config.var, IM_ARRAYSIZE(config.var));            \
+        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                      \
+        Tooltip(tool_tip);                                                        \
         ImGui::SameLine(0.0f, 0.0f);                                              \
         const bool isMod = (strcmp(config.var, def_str) != 0 && config.var[0] != '\0'); \
         const bool canRestore = (!isMod && s_last_font[0] != '\0' && strcmp(s_last_font, def_str) != 0); \
