@@ -318,6 +318,9 @@ private:
     float mCommittedZoom = 1.0f;
     bool mFontDialogOpen = false;
     std::string mFontDialogPath;
+    bool mCfgHelpOpen = false;
+    ImVec2 mCfgHelpAnchorMin = ImVec2(0.0f, 0.0f);
+    ImVec2 mCfgHelpAnchorMax = ImVec2(0.0f, 0.0f);
     bool_t is_destroy;
     xraas_state_config_t config;
     void LoadConfig(void);
@@ -517,20 +520,7 @@ ImGuiWindowFlags_ SettingsWindow::beforeBegin()
     const ImGui::WindowChromeHost host =
         ImgWindowChrome::MakeHost(*this, IsResizableDecoration(), true,
                                   WindowAnchor::TopLeft(), 0.0f);
-    ImgWindowChrome::ApplyWindowBgAlpha(host, chrome);
-
-    // Clear ImgWindow's in-sim self-resize grab borders (left/right/bottom = 15px,
-    // top = 5px) so Row-1 [X] Close and [Pop-Out] buttons sit 100% inside ImGui's
-    // interactive content area (matches FWLLuiGeeWindow.cpp / ImgDocWindow.h).
-    ImGuiStyle &st = ImGui::GetStyle();
-    if (GetWindowDecoration() == xplm_WindowDecorationSelfDecoratedResizable)
-    {
-        st.WindowPadding = IsInsideSim() ? ImVec2(17.0f, 10.0f) : ImVec2(8.0f, 8.0f);
-    }
-    else
-    {
-        st.WindowPadding = ImVec2(8.0f, 8.0f);
-    }
+    ImgWindowChrome::PrepareFrameStyle(*this, host, chrome);
 
     return static_cast<ImGuiWindowFlags_>(ImGuiWindowFlags_NoScrollbar |
                                           ImGuiWindowFlags_NoScrollWithMouse);
@@ -629,6 +619,7 @@ void SettingsWindow::buildInterface()
     if (act.close_requested)
     {
         mFontDialogOpen = false;
+        mCfgHelpOpen = false;
         SetVisible(false);
     }
 }
@@ -1279,9 +1270,26 @@ void SettingsWindow::buildPreferencesContent()
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
         }
+        ImGui::EndDisabled();
         ImGui::TableNextColumn();
-        CenterText(" ");
+        {
+            const char *helpLabel = ICON_FA_QUESTION_CIRCLE " Config Scopes###cfg_scopes_help";
+            const float avail = ImGui::GetContentRegionAvail().x;
+            const float hBtnW = ImGui::CalcTextSize(ICON_FA_QUESTION_CIRCLE " Config Scopes").x +
+                                ImGui::GetStyle().FramePadding.x * 2.0f + 8.0f;
+            if (avail > hBtnW)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - hBtnW) * 0.5f);
+            if (ImGui::Markdown::Button(
+                    helpLabel, ImVec2(hBtnW, 0),
+                    "Click to open an interactive **Configuration Scopes** reference card (Chapter 5)."))
+            {
+                mCfgHelpOpen = !mCfgHelpOpen;
+            }
+            mCfgHelpAnchorMin = ImGui::GetItemRectMin();
+            mCfgHelpAnchorMax = ImGui::GetItemRectMax();
+        }
         ImGui::TableNextColumn();
+        ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
         if (drawCenteredButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW, reset_acf_tooltip))
         {
             reset_config(CONFIG_TARGET_AIRCRAFT);
@@ -1313,6 +1321,49 @@ void SettingsWindow::buildPreferencesContent()
 #endif /* !XRAAS_IS_EMBEDDED */
 
         ImGui::EndTable();
+    }
+
+    if (mCfgHelpOpen)
+    {
+        ImGui::InfoBoxConfig ib;
+        ib.header.title = "Configuration Hierarchy";
+        ib.header.icon_name = "info";
+        ib.header.badge_text = "Ch. 5";
+        ib.header.right_status_badge =
+            (config.cfg_type == CONFIG_TARGET_LIVERY)     ? "ACTIVE: AIRLINE"
+            : (config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? "ACTIVE: AIRCRAFT"
+                                                          : "ACTIVE: GLOBAL";
+        ib.default_wrap_width = 400.0f;
+        if (ImGui::BeginInfoBox("##xraas_cfg_scopes_infobox", &mCfgHelpOpen,
+                                mCfgHelpAnchorMin, mCfgHelpAnchorMax, ib))
+        {
+            ImGui::Markdown::TextWrapped(
+                "X-RAAS loads configuration files from **most specific to least specific** "
+                "(only the currently active scope and more-specific overrides can be saved):\n\n"
+                "<!-- table: borderless noheader cols=68,310 -->\n"
+                "| Scope | Precedence |\n"
+                "|---|---|\n"
+                "| <badge=#1e5f99>AIRLINE</badge> | Highest -- applies only to the current livery. |\n"
+                "| <badge=#2e7d32>AIRCRAFT</badge> | Applies to all liveries of the loaded aircraft. |\n"
+                "| <badge=#607d8b>GLOBAL</badge> | Fallback default for every compatible aircraft. |");
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::Spacing();
+            if (ImGui::Markdown::Button(
+                    ICON_FA_BOOK " Open User Manual (Chapter 5)###open_ch5_manual",
+                    ImVec2(0.0f, 0.0f),
+                    "Preview hook for the upcoming in-sim `ImgDocWindow` Markdown manual."))
+            {
+                toast_overlay_post(
+                    "X-RAAS User Manual -- Chapter 5",
+                    "<badge=#1e5f99>PHASE 3 PREVIEW</badge> Interactive in-sim Markdown manual (`ImgDocWindow`) will jump directly to **Chapter 5: Configuration Files** here.",
+                    XRAAS_TOAST_INFO, 2, 6.0f, B_TRUE,
+                    "Hover to pause  --  <icon close /> Dismiss  --  Drag grip or right-drag",
+                    "xraas_manual_preview", B_FALSE);
+                mCfgHelpOpen = false;
+            }
+            ImGui::EndInfoBox();
+        }
     }
     ImGui::Dummy(ImVec2(0.0f, footerTextGap));
     CenterText(COPYRIGHT1);
