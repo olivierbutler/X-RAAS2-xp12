@@ -23,6 +23,8 @@
  * Copyright 2017 Saso Kiselkov. All rights reserved.
  */
 
+#include <algorithm>
+#include <cmath>
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
@@ -43,10 +45,13 @@
 #include "dbg_gui.h"
 #include "init_msg.h"
 #include "nd_alert.h"
+#include "snd_sys.h"
 #include "xraas2.h"
 #include "xraas_cfg.h"
 
 #include "xp_img_window.h"
+#include "contrib/ImgWindowChrome.h"
+#include "toast_overlay.h"
 
 #include "gui.h"
 #include "gui_tooltips.h"
@@ -73,23 +78,14 @@
 #define NEWLINE "\n"
 #endif /* !IBM */
 
-#define COPYRIGHT1     \
-    XRAAS_MENU_NAME    \
-    " " XRAAS2_VERSION \
-    "       © 2017-" COPYRIGHT_YEAR " S.Kiselkov, O.Butler. All rights reserved."
+#define COPYRIGHT_TITLE XRAAS_MENU_NAME " " XRAAS2_VERSION
+#define COPYRIGHT1      "© 2017-" COPYRIGHT_YEAR " S.Kiselkov, O.Butler. All rights reserved."
 #define COPYRIGHT2                                     \
     "X-RAAS is open-source software. See COPYING for " \
     "more information."
 #define TOOLTIP_HINT                                   \
-    "Hint: hover your mouse cursor over any label to " \
-    "show a short description of what it does."
-
-const char *save_airline = "> SAVE airline configuration";
-const char *save_aircraft = "> SAVE aircraft configuration";
-const char *save_global = "> SAVE global configuration";
-const char *reset_airline = "RESET airline configuration";
-const char *reset_aircraft = "RESET aircraft configuration";
-const char *reset_global = "RESET global configuration";
+    "Hint: hover or click any label for styled help; " \
+    "use the top bar to zoom, theme, or pop out."
 
 const char *config_status = NULL;
 bool_t config_status_onerror = B_FALSE;
@@ -115,13 +111,11 @@ enum
     RECREATE_CACHE_CMD
 };
 
-#define MAIN_WINDOW_W 800
-#define MAIN_WINDOW_H 700
-#define TABS_HEIGHT 450
-#define BUTTON_WIDTH 250
+#define MAIN_WINDOW_W 818
+#define MAIN_WINDOW_H 608
+#define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
-#define TOOLTIP_BG_COLOR ImVec4(0.2f, 0.3f, 0.8f, 1.0f)
 #define ERROR_COLOR ImVec4(1.0f, 0.0f, 0.0f, 1.0f)
 #define SUCCESS_COLOR ImVec4(0.0f, 1.0f, 0.0f, 1.0f)
 #define LINE_COLOR IM_COL32(255, 255, 255, 255)
@@ -132,7 +126,7 @@ void create_setup_window(void);
 static void save_config(xraas_state_config_t *, conf_target_t);
 static void reset_config(conf_target_t);
 bool imgui_initied = B_FALSE;
-const char *default_font_label = "default";
+const char *default_font_label = "default (ShareTech)";
 
 static int plugins_menu_item;
 static XPLMMenuID root_menu;
@@ -239,7 +233,9 @@ static char *gen_config(xraas_state_config_t *config)
     GEN_NUM_CONF(long_land_lim_abs, "%d");
     GEN_NUM_CONF(nd_alert_timeout, "%d");
 
-    if (strlen(config->nd_alert_overlay_font) != 0 && strcmp(config->nd_alert_overlay_font, default_font_label) != 0 &&
+    if (strlen(config->nd_alert_overlay_font) != 0 &&
+        strcmp(config->nd_alert_overlay_font, "default") != 0 &&
+        strcmp(config->nd_alert_overlay_font, default_font_label) != 0 &&
         strcmp(config->nd_alert_overlay_font, ND_alert_overlay_default_font) != 0)
         append_format(&conf_text, &conf_sz, "nd_alert_overlay_font = %s" NEWLINE,
                       config->nd_alert_overlay_font);
@@ -293,6 +289,12 @@ comboList_t_ nd_alert_filter_list_[] = {
 comboList_t nd_alert_filter_list = {nd_alert_filter_list_, IM_ARRAYSIZE(nd_alert_filter_list_),
                                     "##nd_alert_filter", 0};
 
+static ImGui::WindowChromeState &prefs_chrome_state()
+{
+    static ImGui::WindowChromeState s_state;
+    return s_state;
+}
+
 class SettingsWindow : public XPImgWindow
 {
 public:
@@ -301,7 +303,8 @@ public:
     void CenterText(const char *text);
     bool CenterButton(const char *text);
     void Tooltip(const char *tip);
-    bool_t comboList(comboList_t *list);
+    void LabelWithTooltip(const char *label, const char *tip);
+    bool_t comboList(comboList_t *list, const char *tip = nullptr);
     bool_t save_disabled;
 
     ~SettingsWindow() {}
@@ -309,22 +312,53 @@ public:
     bool_t getIsDestroy(void) { return is_destroy; }
 
 private:
+    ImGui::WindowChromeConfig mChromeConfig;
+    bool mChromeThemeApplied = false;
+    float mCommittedZoom = 1.0f;
+    bool mFontDialogOpen = false;
+    std::string mFontDialogPath;
+    bool mCfgHelpOpen = false;
+    ImVec2 mCfgHelpAnchorMin = ImVec2(0.0f, 0.0f);
+    ImVec2 mCfgHelpAnchorMax = ImVec2(0.0f, 0.0f);
     bool_t is_destroy;
     xraas_state_config_t config;
     void LoadConfig(void);
     void comboList_free(comboList_t *list);
+    void buildPreferencesContent();
 
 protected:
+    ImGuiWindowFlags_ beforeBegin() override;
     void buildInterface() override;
 };
 
 SettingsWindow::SettingsWindow(WndMode _mode)
-    : XPImgWindow(_mode, WND_STYLE_SOLID,
-                  WndRect(0, MAIN_WINDOW_W, MAIN_WINDOW_H, 0))
+    : XPImgWindow(_mode, WND_STYLE_CHROME,
+                  WndRect(0, MAIN_WINDOW_H, MAIN_WINDOW_W, 0))
 {
     SetWindowTitle(XRAAS_MENU_NAME " Configuration");
-    SetWindowResizingLimits(MAIN_WINDOW_W, MAIN_WINDOW_H, MAIN_WINDOW_W,
-                            MAIN_WINDOW_H);
+    SetWindowResizingLimits(680, 440, 1600, 1100);
+    mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
+    mChromeConfig.tier = ImGui::WindowChromeTier::Panel;
+    mChromeConfig.width_policy = ImGui::WindowChromeWidthPolicy::MinWidthLock;
+    mChromeConfig.enable_row1 = true;
+    mChromeConfig.enable_close_button = true;
+    mChromeConfig.enable_popout_button = true;
+    mChromeConfig.enable_zoom = true;
+    mChromeConfig.zoom_commit_delay_sec = 0.50f;
+    mChromeConfig.enable_fit = true;
+    mChromeConfig.enable_theme = true;
+    mChromeConfig.enable_glass = true;
+    mChromeConfig.enable_opacity = true;
+    mChromeConfig.enable_cursor_toggle = true;
+
+    ImGui::WindowChromeState &chrome = prefs_chrome_state();
+    mCommittedZoom = chrome.GetZoom();
+    SetImgCursorHandling(chrome.dynamic_cursors);
+    SetCurrentZoomScale(chrome.GetZoom());
+    if (std::fabs(chrome.GetZoom() - 1.0f) > 0.0005f)
+    {
+        ScaleWindowGeometry(1.0f, chrome.GetZoom());
+    }
     LoadConfig();
 }
 
@@ -354,35 +388,67 @@ void SettingsWindow::comboList_free(comboList_t *list)
     list->list_size = 0;
 }
 
-bool_t SettingsWindow::comboList(comboList_t *list)
+bool_t SettingsWindow::comboList(comboList_t *list, const char *tip)
 {
     bool_t is_changed = B_FALSE;
+    if (!list || !list->combo_list || list->list_size <= 0)
+        return B_FALSE;
+    if (list->selected < 0 || list->selected >= list->list_size)
+        list->selected = 0;
+
     comboList_t_ combo_previous = list->combo_list[list->selected];
-    if (combo_previous.use_chinese)
+    if (combo_previous.use_chinese && XPImgWindow::fontChinese)
     {
-        ImGui::PushFont(ImgWindow::fontChinese);
+        ImGui::PushFont(XPImgWindow::fontChinese, 0.0f);
     }
 
     bool_t lang_combo = ImGui::BeginCombo(list->name, combo_previous.string, 0);
-    if (combo_previous.use_chinese)
+    if (combo_previous.use_chinese && XPImgWindow::fontChinese)
     {
         ImGui::PopFont();
     }
-    if (lang_combo)
+    if (!lang_combo)
     {
+        if (ImGui::CycleItemOnMouseWheel(&list->selected, list->list_size, false, true))
+        {
+            is_changed = B_TRUE;
+        }
+        Tooltip(tip);
+    }
+    else
+    {
+        ImGui::SetWindowFontScale(prefs_chrome_state().GetZoom());
+        if (ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+        {
+            float wheel = ImGui::GetMouseWheelV(true);
+            if (wheel != 0.0f && list->list_size > 1)
+            {
+                int step = (wheel < 0.0f) ? 1 : -1;
+                int next = list->selected + step;
+                if (next < 0)
+                    next = 0;
+                if (next >= list->list_size)
+                    next = list->list_size - 1;
+                if (next != list->selected)
+                {
+                    list->selected = next;
+                    is_changed = B_TRUE;
+                }
+            }
+        }
         for (int i = 0; i < list->list_size; i++)
         {
-            int is_selected = (i == list->selected);
-            if (list->combo_list[i].use_chinese)
+            bool is_selected = (i == list->selected);
+            if (list->combo_list[i].use_chinese && XPImgWindow::fontChinese)
             {
-                ImGui::PushFont(ImgWindow::fontChinese);
+                ImGui::PushFont(XPImgWindow::fontChinese, 0.0f);
             }
-            if (ImGui::Selectable(list->combo_list[i].string, is_selected))
+            if (ImGui::SelectableLink(list->combo_list[i].string, is_selected))
             {
                 is_changed = (list->selected != i);
                 list->selected = i;
             }
-            if (list->combo_list[i].use_chinese)
+            if (list->combo_list[i].use_chinese && XPImgWindow::fontChinese)
             {
                 ImGui::PopFont();
             }
@@ -398,54 +464,191 @@ bool_t SettingsWindow::comboList(comboList_t *list)
 
 void SettingsWindow::CenterText(const char *text)
 {
-    ImVec2 windowSize = ImGui::GetWindowSize();
+    ImVec2 avail = ImGui::GetContentRegionAvail();
     ImVec2 textSize = ImGui::CalcTextSize(text);
 
-    // Calculate horizontal position to center the text
-    float textPosX = (windowSize.x - textSize.x) * 0.5f;
-
-    // Make sure it doesn't go out of bounds
+    float textPosX = ImGui::GetCursorPosX() + (avail.x - textSize.x) * 0.5f;
     if (textPosX > 0.0f)
         ImGui::SetCursorPosX(textPosX);
 
-    ImGui::Text("%s", text);
+    ImGui::TextUnformatted(text);
 }
 
 bool SettingsWindow::CenterButton(const char *text)
 {
-    ImVec2 windowSize = ImGui::GetWindowSize();
+    ImVec2 avail = ImGui::GetContentRegionAvail();
     ImVec2 textSize = ImGui::CalcTextSize(text);
+    float btnW = textSize.x + ImGui::GetStyle().FramePadding.x * 2.0f;
 
-    // Calculate horizontal position to center the text
-    float textPosX = (windowSize.x - textSize.x) * 0.5f;
+    float btnPosX = ImGui::GetCursorPosX() + (avail.x - btnW) * 0.5f;
+    if (btnPosX > 0.0f)
+        ImGui::SetCursorPosX(btnPosX);
 
-    // Make sure it doesn't go out of bounds
-    if (textPosX > 0.0f)
-        ImGui::SetCursorPosX(textPosX);
-
-    return ImGui::Button(text);
+    return ImGui::ButtonLink(text);
 }
 
 void SettingsWindow::Tooltip(const char *tip)
 {
-    // do the tooltip
-    if (tip && ImGui::IsItemHovered())
+    if (tip && tip[0] != '\0')
     {
-        ImGui::PushStyleColor(ImGuiCol_PopupBg, TOOLTIP_BG_COLOR);
-        ImGui::BeginTooltip();
-        ImGui::PushTextWrapPos(300);
-        ImGui::TextUnformatted(tip);
-        ImGui::PopTextWrapPos();
-        ImGui::EndTooltip();
-        ImGui::PopStyleColor();
+        ImGui::TimedTooltip::Markdown::Text("%s", tip);
     }
 }
+
+void SettingsWindow::LabelWithTooltip(const char *label, const char *tip)
+{
+    if (tip && tip[0] != '\0')
+    {
+        ImGui::TextLink(label);
+        Tooltip(tip);
+    }
+    else
+    {
+        ImGui::TextUnformatted(label);
+    }
+}
+
+ImGuiWindowFlags_ SettingsWindow::beforeBegin()
+{
+    ImGui::WindowChromeState &chrome = prefs_chrome_state();
+    if (!mChromeThemeApplied)
+    {
+        ImGui::ApplyWindowChromeTheme(chrome.theme_index);
+        mChromeThemeApplied = true;
+    }
+    const ImGui::WindowChromeHost host =
+        ImgWindowChrome::MakeHost(*this, IsResizableDecoration(), true,
+                                  WindowAnchor::TopLeft(), 0.0f);
+    ImgWindowChrome::PrepareFrameStyle(*this, host, chrome);
+
+    return static_cast<ImGuiWindowFlags_>(ImGuiWindowFlags_NoScrollbar |
+                                          ImGuiWindowFlags_NoScrollWithMouse);
+}
+
 void SettingsWindow::buildInterface()
 {
+    ImGui::WindowChromeState &chrome = prefs_chrome_state();
+    mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
+    const ImGui::WindowChromeHost host =
+        ImgWindowChrome::MakeHost(*this, IsResizableDecoration(), true,
+                                  WindowAnchor::TopLeft(), 0.0f);
 
+    ImGui::DrawWindowChromeBackdrop(host, chrome);
+    const ImGui::WindowChromeActions act =
+        ImGui::DrawWindowChromeBar(mChromeConfig, host, chrome);
+
+    // Scale minimum window limits strictly against COMMITTED zoom (never during
+    // an uncommitted live slider/wheel preview, which would otherwise force XPLM
+    // to resize the window immediately and bypass the zoom_commit_delay_sec
+    // debounce ratchet!). Update right BEFORE ApplyActions() runs
+    // ScaleWindowGeometry() on act.zoom_committed.
+    if (act.zoom_committed)
+    {
+        mCommittedZoom = act.to_zoom;
+    }
+    {
+        const int chromeH = (act.measured_chrome_h > 0.0f)
+                                ? static_cast<int>(std::ceil(act.measured_chrome_h))
+                                : ((GetUnscaledChromeHeight() > 0) ? GetUnscaledChromeHeight() : 64);
+        const ImGuiStyle &st = ImGui::GetStyle();
+        const int reqMinH = chromeH + static_cast<int>(std::ceil(534.0f * mCommittedZoom + st.WindowPadding.y));
+        const float padX = st.WindowPadding.x * 2.0f;
+        const float chromeMinW = ImGui::CalcChromeMinWidth(mChromeConfig, &host) + padX;
+        const int reqMinW = (std::max)(static_cast<int>(std::ceil(chromeMinW)),
+                                       static_cast<int>(std::ceil(720.0f * mCommittedZoom + padX)));
+        const int reqMaxW = (std::max)(1600, reqMinW + 400);
+        const int reqMaxH = (std::max)(1200, reqMinH + 300);
+        int curMinW = 0, curMinH = 0, curMaxW = 0, curMaxH = 0;
+        GetWindowResizingLimits(curMinW, curMinH, curMaxW, curMaxH);
+        if (curMinW != reqMinW || curMinH != reqMinH ||
+            curMaxW != reqMaxW || curMaxH != reqMaxH)
+        {
+            SetWindowResizingLimits(reqMinW, reqMinH, reqMaxW, reqMaxH);
+        }
+    }
+
+    ImgWindowChrome::ApplyActions(*this, mChromeConfig, host, chrome, act, true,
+                                  false);
+
+    if (ImGui::BeginZoomedViewport("##xraas_prefs_body", chrome.viewport,
+                                   ImVec2(0.0f, 0.0f), ImGuiWindowFlags_None))
+    {
+        buildPreferencesContent();
+    }
+    ImGui::EndZoomedViewport(chrome.viewport);
+
+    if (mFontDialogOpen)
+    {
+        const std::string fontsDir = (xraas_plugindir && xraas_plugindir[0] != '\0')
+                                         ? (std::string(xraas_plugindir) + DIRSEP_S "data" DIRSEP_S "fonts")
+                                         : std::string(".");
+        if (ImGui::OpenFileDialog("Select ND Overlay Font", &mFontDialogOpen,
+                                  &mFontDialogPath, fontsDir.c_str(),
+                                  ".ttf;.otf", "Select Font", true))
+        {
+            std::string rel = mFontDialogPath;
+            const std::string normBase = ImGui::Detail::NormalizePath(fontsDir);
+            const std::string normSel = ImGui::Detail::NormalizePath(mFontDialogPath);
+            if (normSel.size() > normBase.size() + 1 &&
+                normSel.compare(0, normBase.size(), normBase) == 0 &&
+                normSel[normBase.size()] == '/')
+            {
+                rel = normSel.substr(normBase.size() + 1);
+            }
+#if IBM
+            for (char &c : rel)
+            {
+                if (c == '/')
+                    c = '\\';
+            }
+#endif
+            if (rel == ND_alert_overlay_default_font)
+            {
+                strlcpy(config.nd_alert_overlay_font, default_font_label,
+                        sizeof(config.nd_alert_overlay_font));
+            }
+            else
+            {
+                strlcpy(config.nd_alert_overlay_font, rel.c_str(),
+                        sizeof(config.nd_alert_overlay_font));
+            }
+        }
+    }
+
+    if (act.close_requested)
+    {
+        mFontDialogOpen = false;
+        mCfgHelpOpen = false;
+        SetVisible(false);
+    }
+}
+
+void SettingsWindow::buildPreferencesContent()
+{
+    const float zoom = prefs_chrome_state().GetZoom();
+    const ImGuiStyle &baseStyle = ImGui::GetStyle();
+    const float scaledFramePadY = (std::max)(1.0f, std::floor(baseStyle.FramePadding.y * zoom));
+    const float scaledItemSpY   = (std::max)(1.0f, std::floor(baseStyle.ItemSpacing.y * zoom));
+    const float scaledWinPadY   = (std::max)(2.0f, std::floor(8.0f * zoom));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, ROUNDED);
-    float tableWidth = ImGui::GetContentRegionAvail().x;
-    float combowithWidth = tableWidth * 0.25f;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(baseStyle.FramePadding.x, scaledFramePadY));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(baseStyle.ItemSpacing.x, scaledItemSpY));
+    const float lineH = ImGui::GetTextLineHeightWithSpacing();
+    const float frameH = ImGui::GetFrameHeightWithSpacing();
+#ifdef XRAAS_IS_EMBEDDED
+    const float footerButtonRows = 2.0f;
+#else
+    const float footerButtonRows = 3.0f;
+#endif
+    const float footerTextGap = std::round(2.0f * zoom);
+    const float statusLineH = (config_status != NULL) ? lineH : 0.0f;
+    const float footerHeight =
+        scaledItemSpY +
+        frameH * footerButtonRows +
+        footerTextGap + scaledItemSpY +
+        lineH * 4.0f +
+        statusLineH +
+        8.0f;
 
 #define SECTION_TILE(title)                                               \
     do                                                                    \
@@ -472,370 +675,751 @@ void SettingsWindow::buildInterface()
 #define STRINGIFY(x) STRINGIFY2(x)
 #define STRINGIFY2(x) #x
 
-#define CHECK_BOX(var, label, tool_tip) \
-    ImGui::TableNextRow();              \
-    ImGui::TableNextColumn();           \
-    ImGui::Text("%s", label);           \
-    Tooltip(tool_tip);                  \
-    ImGui::TableNextColumn();           \
-    ImGui::Checkbox("##_" STRINGIFY(__LINE__), (bool *)&config.var)
-
-#define CHECK_BOX_MONITOR(var, label, tool_tip) \
-    ImGui::TableNextRow();                      \
-    ImGui::TableNextColumn();                   \
-    ImGui::Text("%s", label + 2);               \
-    Tooltip(tool_tip);                          \
-    ImGui::TableNextColumn();                   \
-    ImGui::Checkbox(label, (bool *)&config.var)
-
-#define COMBO_LIST(list, var, label, tool_tip)   \
-    do                                           \
-    {                                            \
-        list.selected = config.var;              \
-        ImGui::TableNextRow();                   \
-        ImGui::TableNextColumn();                \
-        ImGui::Text("%s", label);                \
-        Tooltip(tool_tip);                       \
-        ImGui::TableNextColumn();                \
-        ImGui::SetNextItemWidth(combowithWidth); \
-        comboList(&list);                        \
-        config.var = list.selected;              \
+#define CHECK_BOX_INLINE(var, label, tool_tip)                         \
+    do                                                                 \
+    {                                                                  \
+        bool _val = (config.var != B_FALSE);                           \
+        if (ImGui::MouseWheelCheckbox(label "##_" STRINGIFY(__LINE__), &_val)) \
+            config.var = _val ? B_TRUE : B_FALSE;                      \
+        Tooltip(tool_tip);                                             \
     } while (0)
 
-#define SLIDER_FLOAT(var, label, tool_tip, format, suffixe, min, max, multiplier) \
+#define CHECK_BOX_MONITOR_INLINE(idx)                                  \
+    do                                                                 \
+    {                                                                  \
+        bool _val = (config.monitors[idx] != B_FALSE);                 \
+        if (ImGui::MouseWheelCheckbox(monitor_names[idx] + 2, &_val))  \
+            config.monitors[idx] = _val ? B_TRUE : B_FALSE;            \
+        Tooltip(monitor_tooltips[idx]);                                \
+    } while (0)
+
+    // Dynamic interaction tooltips for Tab 3 controls -- reflects live mouse-wheel availability
+    auto showControlHint = [](ImGuiID id, bool isDrag) {
+        const ImVec2 rMin = ImGui::GetItemRectMin();
+        const ImVec2 rMax = ImGui::GetItemRectMax();
+        // Exclude the abutting right-hand Reset button so its own revert/restore tooltip shows cleanly
+        const float resetZoneW = ImGui::GetFrameHeight() * 1.25f;
+        const bool overTrack = (rMax.x - resetZoneW > rMin.x) &&
+                               ImGui::IsMouseHoveringRect(rMin, ImVec2(rMax.x - resetZoneW, rMax.y)) &&
+                               ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+        const bool wheelOk = ImGui::IsMouseWheelControlActive();
+        const char *hint = nullptr;
+#if APL
+#define EDIT_MOD_KEY "<kbd>Cmd</kbd>-click"
+#else
+#define EDIT_MOD_KEY "<kbd>Ctrl</kbd>-click"
+#endif
+        if (isDrag)
+        {
+            hint = wheelOk
+                ? "### Adjust Value\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
+                : "### Adjust Value\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+        }
+        else
+        {
+            hint = wheelOk
+                ? "### Adjust Slider\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
+                : "### Adjust Slider\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+        }
+#undef EDIT_MOD_KEY
+        ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
+    };
+
+#define SLIDER_FLOAT(var, label, tool_tip, format, def_val, min, max, multiplier) \
     do                                                                            \
     {                                                                             \
-        float temp = config.var * multiplier;                                     \
+        float temp = static_cast<float>(config.var * multiplier);                 \
         ImGui::TableNextRow();                                                    \
         ImGui::TableNextColumn();                                                 \
-        ImGui::Text("%s", label);                                                 \
-        Tooltip(tool_tip);                                                        \
+        LabelWithTooltip(label, tool_tip);                                        \
         ImGui::TableNextColumn();                                                 \
-        ImGui::SetNextItemWidth(combowithWidth);                                  \
-        ImGui::SliderFloat("##" #var, &temp, min, max, format);                   \
-        ImGui::SameLine();                                                        \
-        ImGui::TextUnformatted(suffixe);                                          \
+        ImGui::SetNextItemWidth(-FLT_MIN);                                        \
+        ImGui::MouseWheelSliderWithReset("##" #var, &temp,                        \
+                                         static_cast<float>(def_val),             \
+                                         static_cast<float>(min),                 \
+                                         static_cast<float>(max), format,         \
+                                         ImGuiSliderFlags_AlwaysClamp);           \
+        showControlHint(ImGui::GetID("##hint_" #var), false);                     \
         config.var = temp / multiplier;                                           \
     } while (0)
 
-#define INPUT_INT(var, label, tool_tip, suffix, step, step_fast, min, max) \
-    ImGui::TableNextRow();                                                 \
-    ImGui::TableNextColumn();                                              \
-    ImGui::Text("%s", label);                                              \
-    Tooltip(tool_tip);                                                     \
-    ImGui::TableNextColumn();                                              \
-    ImGui::SetNextItemWidth(combowithWidth);                               \
-    ImGui::PushID(label);                                                  \
-    ImGui::InputInt(suffix, &config.var, step, step_fast);                 \
-    ImGui::PopID();                                                        \
-    if (config.var > max)                                                  \
-        config.var = max;                                                  \
-    if (config.var < min)                                                  \
-        config.var = min;
+#define DRAG_INT(var, label, tool_tip, format, def_val, step, min, max)           \
+    do                                                                            \
+    {                                                                             \
+        ImGui::TableNextRow();                                                    \
+        ImGui::TableNextColumn();                                                 \
+        LabelWithTooltip(label, tool_tip);                                        \
+        ImGui::TableNextColumn();                                                 \
+        ImGui::SetNextItemWidth(-FLT_MIN);                                        \
+        ImGui::MouseWheelDragWithReset("##" #var, &config.var,                    \
+                                       static_cast<int>(def_val),                 \
+                                       static_cast<float>(step) * 0.25f,          \
+                                       min, max, format,                          \
+                                       ImGuiSliderFlags_AlwaysClamp,              \
+                                       static_cast<float>(step));                 \
+        showControlHint(ImGui::GetID("##hint_" #var), true);                      \
+    } while (0)
 
-#define INPUT_FLOAT(var, label, tool_tip, suffix, step, step_fast, min, max, \
-                    format)                                                  \
-    ImGui::TableNextRow();                                                   \
-    ImGui::TableNextColumn();                                                \
-    ImGui::Text("%s", label);                                                \
-    Tooltip(tool_tip);                                                       \
-    ImGui::TableNextColumn();                                                \
-    ImGui::SetNextItemWidth(combowithWidth);                                 \
-    ImGui::PushID(label);                                                    \
-    ImGui::InputFloat(suffix, &config.var, step, step_fast, format);         \
-    ImGui::PopID();                                                          \
-    if (config.var > max)                                                    \
-        config.var = max;                                                    \
-    if (config.var < min)                                                    \
-        config.var = min;
+#define DRAG_DOUBLE(var, label, tool_tip, format, def_val, step, min, max)        \
+    do                                                                            \
+    {                                                                             \
+        float temp = static_cast<float>(config.var);                              \
+        ImGui::TableNextRow();                                                    \
+        ImGui::TableNextColumn();                                                 \
+        LabelWithTooltip(label, tool_tip);                                        \
+        ImGui::TableNextColumn();                                                 \
+        ImGui::SetNextItemWidth(-FLT_MIN);                                        \
+        if (ImGui::MouseWheelDragWithReset("##" #var, &temp,                      \
+                                           static_cast<float>(def_val),           \
+                                           static_cast<float>(step) * 0.25f,      \
+                                           static_cast<float>(min),               \
+                                           static_cast<float>(max), format,       \
+                                           ImGuiSliderFlags_AlwaysClamp,          \
+                                           static_cast<float>(step)))             \
+        {                                                                         \
+            config.var = static_cast<double>(temp);                               \
+        }                                                                         \
+        showControlHint(ImGui::GetID("##hint_" #var), true);                      \
+    } while (0)
 
-#define INPUT_DOUBLE(var, label, tool_tip, suffix, step, step_fast, min, max, \
-                     format)                                                  \
-    ImGui::TableNextRow();                                                    \
-    ImGui::TableNextColumn();                                                 \
-    ImGui::Text("%s", label);                                                 \
-    Tooltip(tool_tip);                                                        \
-    ImGui::TableNextColumn();                                                 \
-    ImGui::SetNextItemWidth(combowithWidth);                                  \
-    ImGui::PushID(label);                                                     \
-    ImGui::InputDouble(suffix, &config.var, step, step_fast, format);         \
-    ImGui::PopID();                                                           \
-    if (config.var > max)                                                     \
-        config.var = max;                                                     \
-    if (config.var < min)                                                     \
-        config.var = min;
-
-#define INPUT_TEXT(var, label, tool_tip)                        \
-    ImGui::TableNextRow();                                      \
-    ImGui::TableNextColumn();                                   \
-    ImGui::Text("%s", label);                                   \
-    Tooltip(tool_tip);                                          \
-    ImGui::TableNextColumn();                                   \
-    ImGui::SetNextItemWidth(combowithWidth);                    \
-    ImGui::PushID(label);                                       \
-    ImGui::InputText("", config.var, IM_ARRAYSIZE(config.var)); \
-    ImGui::PopID();
+#define INPUT_TEXT_WITH_RESET(var, label, tool_tip, def_str)                      \
+    do                                                                            \
+    {                                                                             \
+        static char s_last_font[MAX_PATH] = "";                                   \
+        ImGui::TableNextRow();                                                    \
+        ImGui::TableNextColumn();                                                 \
+        LabelWithTooltip(label, tool_tip);                                        \
+        ImGui::TableNextColumn();                                                 \
+        ImGui::PushID(label);                                                     \
+        const float btnW = ImGui::GetFrameHeight();                               \
+        const float browseW = btnW + 6.0f;                                        \
+        const float fieldW = (std::max)(40.0f, ImGui::GetContentRegionAvail().x - browseW - btnW - 5.0f); \
+        if (ImGui::ButtonLink(ICON_FA_FOLDER_OPEN "##browse", ImVec2(browseW, 0.0f))) \
+        {                                                                         \
+            mFontDialogOpen = true;                                               \
+        }                                                                         \
+        Tooltip("### Browse Overlay Fonts\nSelect a " CODE_CHIP(".ttf") " or " CODE_CHIP(".otf") " font file inside " CODE_CHIP("data/fonts/") "."); \
+        ImGui::SameLine(0.0f, 2.0f);                                              \
+        ImGui::SetNextItemWidth(fieldW);                                          \
+        ImGui::InputText("##v", config.var, IM_ARRAYSIZE(config.var));            \
+        ImGui::AttachItemCursor(ImGuiMouseCursor_TextInput);                      \
+        Tooltip(tool_tip);                                                        \
+        ImGui::SameLine(0.0f, 3.0f);                                              \
+        const bool isMod = (strcmp(config.var, def_str) != 0 && config.var[0] != '\0'); \
+        const bool canRestore = (!isMod && s_last_font[0] != '\0' && strcmp(s_last_font, def_str) != 0); \
+        if (ImGui::ResetButton("##reset", isMod, btnW, false, nullptr, canRestore)) \
+        {                                                                         \
+            if (isMod)                                                            \
+            {                                                                     \
+                strlcpy(s_last_font, config.var, sizeof(s_last_font));            \
+                strlcpy(config.var, def_str, sizeof(config.var));                 \
+            }                                                                     \
+            else if (canRestore)                                                  \
+            {                                                                     \
+                strlcpy(config.var, s_last_font, sizeof(config.var));             \
+            }                                                                     \
+        }                                                                         \
+        if (isMod)                                                                \
+            ImGui::TimedTooltip::Text("Click to revert to default (%s).", def_str); \
+        else if (canRestore)                                                      \
+            ImGui::TimedTooltip::Text("At default (%s). Click to restore previous (%s).", def_str, s_last_font); \
+        else                                                                      \
+            ImGui::TimedTooltip::Text("Already at default (%s).", def_str);       \
+        ImGui::PopID();                                                           \
+    } while (0)
 
     // Begin the tab bar
     if (ImGui::BeginTabBar("MyTabBar"))
     {
 
-        // Tab 1
-        if (ImGui::BeginTabItem("Global settings"))
+        // Tab 1: Two fixed vertical columns (top-to-bottom per column),
+        // checkbox immediately before each label. Header row lives in its own
+        // TableNextRow() so both columns align mathematically pixel-for-pixel.
+        bool tab1 = ImGui::BeginTabItem("Global settings");
+        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+        Tooltip("**Global Settings**\n\nMaster power, distance units, voice options, visual alert routing, and OpenAL context settings.");
+        if (tab1)
         {
-            ImGui::BeginChild("FixedHeightArea1", ImVec2(0, TABS_HEIGHT), true);
-            ImGui::Text(" ");
-            if (ImGui::BeginTable("##main_table1", 2, ImGuiTableFlags_SizingStretchSame,
-                                  ImVec2(tableWidth, 0)))
+            const float tabChildHeight =
+                (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
+            ImGui::BeginChild("FixedHeightArea1", ImVec2(0, tabChildHeight), true);
+            ImGui::SetWindowFontScale(zoom);
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.0f, std::floor(3.0f * zoom))));
+            if (ImGui::BeginTable("##global_cols", 2,
+                                  ImGuiTableFlags_SizingStretchSame |
+                                      ImGuiTableFlags_BordersInnerV |
+                                      ImGuiTableFlags_PadOuterX,
+                                  ImVec2(ImGui::GetContentRegionAvail().x, 0)))
             {
+                // Row 0: Aligned section headers with shared horizontal divider
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::PushFontRole(ImGui::ImFontRole::Bold);
+                ImGui::TextUnformatted("General & Voice");
+                ImGui::PopFontRole();
+                ImGui::TableSetColumnIndex(1);
+                ImGui::PushFontRole(ImGui::ImFontRole::Bold);
+                ImGui::TextUnformatted("Visual Alerts & Startup");
+                ImGui::PopFontRole();
 
-                CHECK_BOX(enabled, "Enabled", enabled_tooltip);
+                // Row 1: Subtle full-width rule aligned identically across both columns
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::Separator();
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Separator();
 
-                CHECK_BOX(use_imperial, "Call out distances in feet", use_imperial_tooltip);
-                CHECK_BOX(us_runway_numbers, "US runway numbers",
-                          us_runway_numbers_tooltip);
-                CHECK_BOX(voice_female, "Voice gender female", voice_female_tooltip);
-                CHECK_BOX(speak_units, "Speak units", speak_units_tooltip);
-                CHECK_BOX(say_deep_landing, "Say 'DEEP LANDING'", say_deep_landing_tooltip);
-#ifndef XRAAS_IS_EMBEDDED
-                CHECK_BOX(allow_helos, "Start up in helicopters", allow_helos_tooltip);
-                CHECK_BOX(startup_notify, "Show startup notification",
-                          startup_notify_tooltip);
-                CHECK_BOX(auto_disable_notify, "Notify when X-RAAS auto-inhibits",
-                          auto_disable_notify_tooltip);
-#endif /* !XRAAS_IS_EMBEDDED */
-                CHECK_BOX(disable_ext_view, "Silence in external views",
-                          disable_ext_view_tooltip);
-                CHECK_BOX(nd_alerts_enabled, "Visual alerts", nd_alerts_enabled_tooltip);
-                CHECK_BOX(nd_alert_overlay_enabled, "Visual alert overlay",
-                          nd_alert_overlay_enabled_tooltip);
-                CHECK_BOX(nd_alert_overlay_force, "Always show visual alerts using overlay",
-                          nd_alert_overlay_force_tooltip);
-#ifndef XRAAS_IS_EMBEDDED
-                CHECK_BOX(override_electrical, "Override electrical check",
-                          override_electrical_tooltip);
-#endif /* !XRAAS_IS_EMBEDDED */
-                CHECK_BOX(override_replay, "Show in replay mode", override_replay_tooltip);
-
+                // Row 2: Top-to-bottom checkboxes in each column
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                CHECK_BOX_INLINE(enabled, "Enabled", enabled_tooltip);
+                CHECK_BOX_INLINE(use_imperial, "Call out distances in feet", use_imperial_tooltip);
+                CHECK_BOX_INLINE(us_runway_numbers, "US runway numbers", us_runway_numbers_tooltip);
+                CHECK_BOX_INLINE(voice_female, "Voice gender female", voice_female_tooltip);
+                CHECK_BOX_INLINE(speak_units, "Speak units", speak_units_tooltip);
+                {
+                    bool _val = (config.say_deep_landing != B_FALSE);
+                    const float rowY = ImGui::GetCursorPosY();
+                    if (ImGui::MouseWheelCheckbox("##say_deep_landing", &_val))
+                        config.say_deep_landing = _val ? B_TRUE : B_FALSE;
+                    Tooltip(say_deep_landing_tooltip);
+                    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+                    ImGui::BeginGroup();
+                    // Align "Say:" baseline cleanly with the <big> cockpit badge
+                    ImGui::SetCursorPosY(rowY + std::round(1.5f * zoom));
+                    ImGui::TextUnformatted("Say:");
+                    ImGui::SameLine(0.0f, std::round(5.0f * zoom));
+                    ImGui::SetCursorPosY(rowY);
+                    ImGui::Markdown::Text("<big><badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge></big>");
+                    ImGui::EndGroup();
+                    ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+                    if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+                    {
+                        config.say_deep_landing = !config.say_deep_landing;
+                    }
+                    Tooltip(say_deep_landing_tooltip);
+                    ImGui::SameLine(0.0f, std::round(6.0f * zoom));
+                    ImGui::SetCursorPosY(rowY);
+                    ImGui::BeginDisabled(!xraas_inited);
+                    const float spkSz = ImGui::GetFrameHeight();
+                    if (ImGui::ButtonLink(ICON_FA_VOLUME_UP "##preview_deep_landing", ImVec2(spkSz + 4.0f, spkSz)))
+                    {
+                        snd_sys_preview_msg(
+                            config.say_deep_landing ? DEEP_LAND_MSG : LONG_LAND_MSG,
+                            config.voice_volume);
+                    }
+                    ImGui::EndDisabled();
+                    const bool spkHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+                    ImGui::TimedTooltip::TextMDProxy(
+                        ImGui::GetID("##preview_deep_landing_tip"), spkHov, "%s",
+                        xraas_inited
+                            ? (config.say_deep_landing
+                                   ? "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> callout."
+                                   : "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> callout.")
+                            : "### Audio Preview\n_Load a compatible aircraft with X-RAAS active to preview spoken callouts._");
+                }
 #if LIN
                 ImGui::BeginDisabled();
-#endif /* !LIN */
-                CHECK_BOX(use_tts, "Use Text-To-Speech", use_tts_tooltip);
+#endif /* LIN */
+                CHECK_BOX_INLINE(use_tts, "Use Text-To-Speech", use_tts_tooltip);
 #if LIN
                 ImGui::EndDisabled();
-#endif /* !LIN */
+#endif /* LIN */
+                CHECK_BOX_INLINE(openal_shared, "Shared audio driver context", openal_shared_tooltip);
 
-                CHECK_BOX(openal_shared, "Shared audio driver context",
-                          openal_shared_tooltip);
+                ImGui::TableSetColumnIndex(1);
+                CHECK_BOX_INLINE(nd_alerts_enabled, "Visual alerts", nd_alerts_enabled_tooltip);
+                CHECK_BOX_INLINE(nd_alert_overlay_enabled, "Visual alert overlay", nd_alert_overlay_enabled_tooltip);
+                CHECK_BOX_INLINE(nd_alert_overlay_force, "Always show visual alerts using overlay", nd_alert_overlay_force_tooltip);
+                CHECK_BOX_INLINE(disable_ext_view, "Silence in external views", disable_ext_view_tooltip);
+                CHECK_BOX_INLINE(override_replay, "Show in replay mode", override_replay_tooltip);
+#ifndef XRAAS_IS_EMBEDDED
+                CHECK_BOX_INLINE(allow_helos, "Start up in helicopters", allow_helos_tooltip);
+                CHECK_BOX_INLINE(startup_notify, "Show startup notification", startup_notify_tooltip);
+                CHECK_BOX_INLINE(auto_disable_notify, "Notify when X-RAAS auto-inhibits", auto_disable_notify_tooltip);
+                CHECK_BOX_INLINE(override_electrical, "Override electrical check", override_electrical_tooltip);
+#endif /* !XRAAS_IS_EMBEDDED */
 
                 ImGui::EndTable();
             }
+            ImGui::PopStyleVar();
             ImGui::EndChild();
+            ImGui::PopStyleVar();
             ImGui::EndTabItem();
         }
 
-        // Tab 2
-        if (ImGui::BeginTabItem("Monitor settings"))
+        // Tab 2: Two fixed vertical columns (13 Ground/Runway monitors left,
+        // 12 Approach/Altimeter/Landing monitors right) -- aligned headers and
+        // zero scrollbar so all 25 mouse-wheel checkboxes stay active!
+        bool tab2 = ImGui::BeginTabItem("Monitor settings");
+        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+        Tooltip("**Monitor Settings**\n\nEnable or disable individual RAAS runway, taxiway, approach, and altimeter monitors.");
+        if (tab2)
         {
-            ImGui::BeginChild("FixedHeightArea2", ImVec2(0, TABS_HEIGHT), true);
-            ImGui::Text(" ");
-            if (ImGui::BeginTable("##main_table2", 2, ImGuiTableFlags_SizingStretchSame,
-                                  ImVec2(tableWidth, 0)))
+            const float tabChildHeight =
+                (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
+            ImGui::BeginChild("FixedHeightArea2", ImVec2(0, tabChildHeight), true);
+            ImGui::SetWindowFontScale(zoom);
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
+            ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                                ImVec2(baseStyle.ItemSpacing.x, (std::max)(1.0f, std::floor(2.5f * zoom))));
+            if (ImGui::BeginTable("##monitor_cols", 2,
+                                  ImGuiTableFlags_SizingStretchSame |
+                                      ImGuiTableFlags_BordersInnerV |
+                                      ImGuiTableFlags_PadOuterX,
+                                  ImVec2(ImGui::GetContentRegionAvail().x, 0)))
             {
-                for (int i = 0; i < NUM_MONITORS; i++)
+                const int splitIdx = APCH_TOO_HIGH_UPPER_MON; // 13 left, 12 right
+
+                // Row 0: Aligned section headers
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::PushFontRole(ImGui::ImFontRole::Bold);
+                ImGui::TextUnformatted("Runway, Taxiway & Rollout");
+                ImGui::PopFontRole();
+                ImGui::TableSetColumnIndex(1);
+                ImGui::PushFontRole(ImGui::ImFontRole::Bold);
+                ImGui::TextUnformatted("Approach, Altimeter & Landing");
+                ImGui::PopFontRole();
+
+                // Row 1: Aligned horizontal rule
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                ImGui::Separator();
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Separator();
+
+                // Row 2: Top-to-bottom checkboxes in each column
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                for (int i = 0; i < splitIdx && i < NUM_MONITORS; i++)
                 {
 #if ACF_TYPE == FF_A320_ACF_TYPE
                     if (i == ON_RWY_FLAP_MON)
-                    {
                         ImGui::BeginDisabled();
-                    }
 #endif /* ACF_TYPE == FF_A320_ACF_TYPE */
-                    CHECK_BOX_MONITOR(monitors[i], monitor_names[i], monitor_tooltips[i]);
+                    CHECK_BOX_MONITOR_INLINE(i);
 #if ACF_TYPE == FF_A320_ACF_TYPE
                     if (i == ON_RWY_FLAP_MON)
-                    {
                         ImGui::EndDisabled();
-                    }
 #endif /* ACF_TYPE == FF_A320_ACF_TYPE */
                 }
+
+                ImGui::TableSetColumnIndex(1);
+                for (int i = splitIdx; i < NUM_MONITORS; i++)
+                {
+                    CHECK_BOX_MONITOR_INLINE(i);
+                }
+
                 ImGui::EndTable();
             }
+            ImGui::PopStyleVar(2);
             ImGui::EndChild();
+            ImGui::PopStyleVar();
             ImGui::EndTabItem();
         }
 
-        // Tab 3
-        if (ImGui::BeginTabItem("Customize parameters"))
+        // Tab 3: Two fixed vertical columns (11 left, 11 right) using
+        // MouseWheelSliderWithReset + MouseWheelDragWithReset +
+        // MouseWheelComboWithReset (true factory defaults from xraas_cfg.c
+        // with instant toggle-back undo and live mouse-wheel stepping!).
+        bool tab3 = ImGui::BeginTabItem("Customize parameters");
+        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+        Tooltip("**Customize Parameters**\n\nFine-tune runway length thresholds, approach gates, flap limits, and visual overlay styling. Every control includes an inline reset/restore toggle back to its X-RAAS factory default.");
+        if (tab3)
         {
-            ImGui::BeginChild("FixedHeightArea3", ImVec2(0, TABS_HEIGHT), true);
-            ImGui::Text(" ");
-            if (ImGui::BeginTable("##main_table3", 2, ImGuiTableFlags_SizingStretchSame,
-                                  ImVec2(tableWidth, 0)))
+            const float tabChildHeight =
+                (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
+            ImGui::BeginChild("FixedHeightArea3", ImVec2(0, tabChildHeight), true);
+            ImGui::SetWindowFontScale(zoom);
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(12.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
+            if (ImGui::BeginTable("##params_cols", 2,
+                                  ImGuiTableFlags_SizingStretchSame |
+                                      ImGuiTableFlags_BordersInnerV |
+                                      ImGuiTableFlags_PadOuterX,
+                                  ImVec2(ImGui::GetContentRegionAvail().x, 0)))
             {
+                const float subCellPadY = (std::max)(1.0f, std::floor(2.0f * zoom));
+                const float centerInset = std::round(18.0f * zoom);
+#if ACF_TYPE == FF_A320_ACF_TYPE
+                const int defTakeoffDist = 1500;
+                const int defLandingDist = 1100;
+#else
+                const int defTakeoffDist = 1000;
+                const int defLandingDist = 800;
+#endif
+                ImGui::TableNextRow();
 
-                SLIDER_FLOAT(voice_volume, "Audio volume", voice_volume_tooltip, "%.0f %%", "",
-                             0, 100, 100);
+                // Left column: Audio, Aircraft & Runway Thresholds
+                ImGui::TableSetColumnIndex(0);
+                {
+                    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, subCellPadY));
+                    const float colW = (std::max)(180.0f, ImGui::GetContentRegionAvail().x - centerInset);
+                    if (ImGui::BeginTable("##params_left", 2, ImGuiTableFlags_SizingStretchProp,
+                                          ImVec2(colW, 0)))
+                    {
+                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.40f);
+                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.60f);
 
+                        SLIDER_FLOAT(voice_volume, "Audio volume", voice_volume_tooltip, "%.0f %%",
+                                     100.0f, 0, 100, 100);
 #if ACF_TYPE == NO_ACF_TYPE
-                INPUT_INT(min_engines, "Minimum number of engines", min_engines_tooltip, "",
-                          1, 1, 1, 10);
-                INPUT_INT(min_mtow, "Minimum MTOW", min_mtow_tooltip, "kg", 1000, 10000, 0,
-                          200000);
+                        DRAG_INT(min_engines, "Min. engines", min_engines_tooltip, "%d",
+                                 2, 1, 1, 10);
+                        DRAG_INT(min_mtow, "Min. MTOW", min_mtow_tooltip, "%d kg",
+                                 5700, 1000, 0, 200000);
 #endif /* ACF_TYPE == NO_ACF_TYPE */
-                INPUT_INT(min_takeoff_dist, "Minimum takeoff distance",
-                          min_takeoff_dist_tooltip, "m", 100, 100, 0, 10000);
-                INPUT_INT(min_landing_dist, "Minimum landing distance",
-                          min_landing_dist_tooltip, "m", 100, 100, 0, 10000);
-                INPUT_INT(min_rotation_dist, "Minimum rotation distance",
-                          min_rotation_dist_tooltip, "m", 100, 100, 0, 10000);
+                        DRAG_INT(min_takeoff_dist, "Min. takeoff dist.",
+                                 min_takeoff_dist_tooltip, "%d m", defTakeoffDist, 100, 0, 10000);
+                        DRAG_INT(min_landing_dist, "Min. landing dist.",
+                                 min_landing_dist_tooltip, "%d m", defLandingDist, 100, 0, 10000);
+                        DRAG_INT(min_rotation_dist, "Min. rotation dist.",
+                                 min_rotation_dist_tooltip, "%d m", 400, 100, 0, 10000);
+                        DRAG_DOUBLE(min_rotation_angle, "Min. rotation angle",
+                                    min_rotation_angle_tooltip, "%.1f deg", 3.0f, 0.1f, 0.0f, 10.0f);
+                        DRAG_INT(stop_dist_cutoff, "Runway cutoff len.",
+                                 stop_dist_cutoff_tooltip, "%d m", 1600, 100, 0, 10000);
+                        DRAG_INT(on_rwy_warn_initial, "Hold warn (initial)",
+                                 on_rwy_warn_initial_tooltip, "%d sec", 60, 1, 0, 1000);
+                        DRAG_INT(on_rwy_warn_repeat, "Hold warn (repeat)",
+                                 on_rwy_warn_repeat_tooltip, "%d sec", 120, 1, 0, 1000);
+                        DRAG_INT(on_rwy_warn_max_n, "Hold warn maximum",
+                                 on_rwy_warn_max_n_tooltip, "%d", 3, 1, 0, 100);
 
-                INPUT_DOUBLE(min_rotation_angle, "Minimum rotation angle",
-                             min_rotation_angle_tooltip, "deg", 0.1f, 1.0f, 0, 10, "%.1f");
+                        ImGui::EndTable();
+                    }
+                    ImGui::PopStyleVar();
+                }
 
-                INPUT_INT(stop_dist_cutoff, "Runway remaining cutoff length",
-                          stop_dist_cutoff_tooltip, "m", 100, 100, 0, 10000);
+                // Right column: Approach Gates, Flaps & Visual Overlay
+                ImGui::TableSetColumnIndex(1);
+                {
+                    ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(6.0f, subCellPadY));
+                    ImGui::SetCursorPosX(ImGui::GetCursorPosX() + centerInset);
+                    const float colW = (std::max)(180.0f, ImGui::GetContentRegionAvail().x);
+                    if (ImGui::BeginTable("##params_right", 2, ImGuiTableFlags_SizingStretchProp,
+                                          ImVec2(colW, 0)))
+                    {
+                        ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.41f);
+                        ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.59f);
 
-                INPUT_INT(on_rwy_warn_initial, "Runway extended holding (initial)",
-                          on_rwy_warn_initial_tooltip, "sec", 1, 10, 0, 1000);
-                INPUT_INT(on_rwy_warn_repeat, "Runway extended holding (repeat)",
-                          on_rwy_warn_repeat_tooltip, "sec", 1, 10, 0, 1000);
-                INPUT_INT(on_rwy_warn_max_n, "Runway extended holding maximum",
-                          on_rwy_warn_max_n_tooltip, "", 1, 1, 0, 100);
-
-                SLIDER_FLOAT(gpa_limit_mult, "GPA limit multiplier", gpa_limit_mult_tooltip,
-                             "%.1f", "", 0, 10, 1);
-                SLIDER_FLOAT(gpa_limit_max, "GPA limit maximum", gpa_limit_max_tooltip,
-                             "%.1f", "deg", 0, 10, 1);
-
-                INPUT_INT(long_land_lim_abs, "Long landing absolute limit",
-                          long_land_lim_abs_tooltip, "m", 10, 100, 0, 10000);
-
-                SLIDER_FLOAT(long_land_lim_fract, "Long landing limit fraction",
-                             long_land_lim_fract_tooltip, "%.2f", "", 0, 1, 1);
-
+                        SLIDER_FLOAT(gpa_limit_mult, "GPA limit multiplier", gpa_limit_mult_tooltip,
+                                     "%.1f", 2.0f, 0, 10, 1);
+                        SLIDER_FLOAT(gpa_limit_max, "GPA limit maximum", gpa_limit_max_tooltip,
+                                     "%.1f deg", 8.0f, 0, 10, 1);
+                        DRAG_INT(long_land_lim_abs, "Long land abs. limit",
+                                 long_land_lim_abs_tooltip, "%d m", 610, 10, 0, 10000);
+                        SLIDER_FLOAT(long_land_lim_fract, "Long land fraction",
+                                     long_land_lim_fract_tooltip, "%.2f", 0.25f, 0, 1, 1);
 #if ACF_TYPE == NO_ACF_TYPE
-                SLIDER_FLOAT(min_landing_flap, "Minimum landing flaps",
-                             min_landing_flap_tooltip, "%.2f", "", 0, 1, 1);
-                SLIDER_FLOAT(min_takeoff_flap, "Minimum takeoff flaps",
-                             min_takeoff_flap_tooltip, "%.2f", "", 0, 1, 1);
-                SLIDER_FLOAT(max_takeoff_flap, "Maximum takeoff flaps",
-                             max_takeoff_flap_tooltip, "%.2f", "", 0, 1, 1);
+                        SLIDER_FLOAT(min_landing_flap, "Min. landing flaps",
+                                     min_landing_flap_tooltip, "%.2f", 0.50f, 0, 1, 1);
+                        SLIDER_FLOAT(min_takeoff_flap, "Min. takeoff flaps",
+                                     min_takeoff_flap_tooltip, "%.2f", 0.10f, 0, 1, 1);
+                        SLIDER_FLOAT(max_takeoff_flap, "Max. takeoff flaps",
+                                     max_takeoff_flap_tooltip, "%.2f", 0.75f, 0, 1, 1);
 #endif /* ACF_TYPE == NO_ACF_TYPE */
+                        DRAG_INT(nd_alert_timeout, "Visual alert timeout",
+                                 nd_alert_timeout_tooltip, "%d sec", 7, 1, 0, 1000);
+                        {
+                            static const char *kFilterItems[] = {"ALL", "NON-R", "CAUT"};
+                            static const char *kFilterTips[] = {
+                                "Show all visual alerts (routine, non-routine, and caution).",
+                                "Show non-routine and caution visual alerts only.",
+                                "Show caution visual alerts only."
+                            };
+                            ImGui::TableNextRow();
+                            ImGui::TableNextColumn();
+                            LabelWithTooltip("Visual alert filter", nd_alert_filter_tooltip);
+                            ImGui::TableNextColumn();
+                            ImGui::SetNextItemWidth(-FLT_MIN);
+                            ImGui::MouseWheelComboWithReset("##nd_alert_filter",
+                                                            &config.nd_alert_filter,
+                                                            ND_ALERT_ROUTINE,
+                                                            kFilterItems,
+                                                            IM_ARRAYSIZE(kFilterItems),
+                                                            -1, false, nullptr, kFilterTips);
+                            {
+                                const ImVec2 rMin = ImGui::GetItemRectMin();
+                                const ImVec2 rMax = ImGui::GetItemRectMax();
+                                const float resetZoneW = ImGui::GetFrameHeight() * 1.25f;
+                                const bool popupOpen = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+                                const bool overClosedCombo =
+                                    !popupOpen && (rMax.x - resetZoneW > rMin.x) &&
+                                    ImGui::IsMouseHoveringRect(rMin, ImVec2(rMax.x - resetZoneW, rMax.y)) &&
+                                    ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+                                ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##nd_alert_filter_closed_tip"),
+                                                                 overClosedCombo, "%s", nd_alert_filter_tooltip);
+                            }
+                        }
+                        INPUT_TEXT_WITH_RESET(nd_alert_overlay_font, "Overlay font file",
+                                              nd_alert_overlay_font_tooltip, default_font_label);
+                        DRAG_INT(nd_alert_overlay_font_size, "Overlay font size",
+                                 nd_alert_overlay_font_size_tooltip, "%d px",
+                                 ND_alert_overlay_default_font_size, 1, 8, 100);
 
-                INPUT_INT(nd_alert_timeout, "Visual alert timeout",
-                          nd_alert_timeout_tooltip, "sec", 1, 1, 0, 1000);
-                COMBO_LIST(nd_alert_filter_list, nd_alert_filter, "Visual alert filter", nd_alert_filter_tooltip);
-                INPUT_TEXT(nd_alert_overlay_font, "Visual alert overlay font",
-                           nd_alert_overlay_font_tooltip);
-                INPUT_INT(nd_alert_overlay_font_size, "Visual alert overlay font size",
-                          nd_alert_overlay_font_size_tooltip, "", 1, 1, 0, 100);
+                        ImGui::EndTable();
+                    }
+                    ImGui::PopStyleVar();
+                }
 
                 ImGui::EndTable();
             }
+            ImGui::PopStyleVar();
             ImGui::EndChild();
+            ImGui::PopStyleVar();
             ImGui::EndTabItem();
         }
 
         // End the tab bar
         ImGui::EndTabBar();
     }
-    ImGui::Text(" ");
+    ImGui::Spacing();
+    const float footerW = ImGui::GetContentRegionAvail().x;
+    const float saveBtnW = (std::min)(182.0f * zoom, footerW * 0.30f);
+    const float resetBtnW = (std::min)(136.0f * zoom, footerW * 0.24f);
 
     if (ImGui::BeginTable("##footer", 3, ImGuiTableFlags_SizingStretchSame,
-                          ImVec2(tableWidth, 0)))
+                          ImVec2(footerW, 0)))
     {
-        const char *button_title;
+        auto drawCenteredButton = [&](const char *label, float w, const char *tip) -> bool {
+            const float avail = ImGui::GetContentRegionAvail().x;
+            if (avail > w)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - w) * 0.5f);
+            return ImGui::Markdown::Button(label, ImVec2(w, 0), tip ? tip : "");
+        };
+        auto drawScopedButton = [&](const char *label, float w, const char *tip,
+                                    const ImVec4 &colBtn, const ImVec4 &colHov,
+                                    const ImVec4 &colAct, const ImVec4 &colTxt) -> bool {
+            ImGui::PushStyleColor(ImGuiCol_Button, colBtn);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, colHov);
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, colAct);
+            ImGui::PushStyleColor(ImGuiCol_Text, colTxt);
+            const bool clicked = drawCenteredButton(label, w, tip);
+            ImGui::PopStyleColor(4);
+            return clicked;
+        };
+
+        const ImVec4 kAirlineBtn(0.118f, 0.373f, 0.600f, 1.0f);
+        const ImVec4 kAirlineHov(0.157f, 0.455f, 0.725f, 1.0f);
+        const ImVec4 kAirlineAct(0.094f, 0.306f, 0.490f, 1.0f);
+        const ImVec4 kAircraftBtn(0.180f, 0.490f, 0.196f, 1.0f);
+        const ImVec4 kAircraftHov(0.224f, 0.580f, 0.243f, 1.0f);
+        const ImVec4 kAircraftAct(0.141f, 0.388f, 0.153f, 1.0f);
+        const ImVec4 kWhiteTxt(1.0f, 1.0f, 1.0f, 1.0f);
+        const ImVec4 kInfoBtn(0.460f, 0.360f, 0.160f, 1.0f);
+        const ImVec4 kInfoHov(0.550f, 0.435f, 0.200f, 1.0f);
+        const ImVec4 kInfoAct(0.380f, 0.295f, 0.125f, 1.0f);
+        const ImVec4 kInfoTxt(0.960f, 0.940f, 0.880f, 1.0f);
+
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        button_title = (config.cfg_type == CONFIG_TARGET_LIVERY) ? save_airline : save_airline + 2;
-        if (ImGui::Button(button_title, ImVec2(BUTTON_WIDTH, 0)))
+        if (drawScopedButton(
+                (config.cfg_type == CONFIG_TARGET_LIVERY)
+                    ? ICON_FA_SAVE " Save Airline <pill=#0f2c47 fg=#7ef59b>ACTIVE</pill>###save_airline"
+                    : ICON_FA_SAVE " Save Airline###save_airline",
+                saveBtnW, save_liv_tooltip, kAirlineBtn, kAirlineHov, kAirlineAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_LIVERY);
             LoadConfig();
         }
-        Tooltip(save_liv_tooltip);
         ImGui::TableNextColumn();
-        CenterText(" ");
+        {
+            static int s_toast_demo_idx = 0;
+            const char *test_label = ICON_FA_BELL " Test Alert Toast###test_toast";
+            const ImVec2 avail = ImGui::GetContentRegionAvail();
+            const float tBtnW = ImGui::CalcTextSize(ICON_FA_BELL " Test Alert Toast").x +
+                                ImGui::GetStyle().FramePadding.x * 2.0f + 8.0f;
+            if (avail.x > tBtnW)
+                ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail.x - tBtnW) * 0.5f);
+            if (ImGui::Markdown::Button(
+                    test_label, ImVec2(tBtnW, 0),
+                    "### Preview Alert Toast\nCycles through sample **Info**, **Caution**, **Warning**, and **Status** toast notifications rendered via native Panel Graphics."))
+            {
+                switch (s_toast_demo_idx % 4)
+                {
+                case 0:
+                    toast_overlay_post(
+                        "X-RAAS Runway Advisory",
+                        "<badge=#1e5f99>ADVISORY</badge> Approaching **`RWY 28R`** -- verify clearance before crossing hold-short line.",
+                        XRAAS_TOAST_INFO, 2, 6.0f, B_TRUE,
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
+                        "xraas_test_advisory", B_FALSE);
+                    break;
+                case 1:
+                    toast_overlay_post(
+                        "ON RUNWAY 28R",
+                        "<badge=#b86e00>CAUTION</badge> Extended holding on active **`RWY 28R`** -- *1,850 m* remaining.",
+                        XRAAS_TOAST_WARNING, 5, 7.0f, B_TRUE,
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
+                        "xraas_test_caution", B_FALSE);
+                    break;
+                case 2:
+                    toast_overlay_post(
+                        "SHORT RUNWAY 28R",
+                        "<badge=#c62828>WARNING</badge> **`750 M REMAINING`** -- below minimum takeoff length (`1,000 m`).",
+                        XRAAS_TOAST_ERROR, 10, 8.0f, B_TRUE,
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
+                        "xraas_test_warning", B_FALSE);
+                    break;
+                default:
+                    toast_overlay_post(
+                        "X-RAAS " XRAAS2_VERSION,
+                        "<pill=#2e7d32>ACTIVE</pill> Annunciations ready using **feet** (`US` runway numbering).",
+                        XRAAS_TOAST_SUCCESS, 2, 5.0f, B_TRUE,
+                        "Click to open Configuration  --  <icon close /> Dismiss  --  Drag grip or right-drag",
+                        "xraas_test_status", B_TRUE);
+                    break;
+                }
+                s_toast_demo_idx++;
+            }
+        }
         ImGui::TableNextColumn();
-        if (ImGui::Button(reset_airline, ImVec2(BUTTON_WIDTH, 0)))
+        if (drawScopedButton(ICON_FA_UNDO " Reset Airline###reset_airline", resetBtnW,
+                             reset_liv_tooltip, kAirlineBtn, kAirlineHov, kAirlineAct, kWhiteTxt))
         {
             reset_config(CONFIG_TARGET_LIVERY);
             LoadConfig();
         }
-        Tooltip(reset_liv_tooltip);
 
 #ifdef XRAAS_IS_EMBEDDED
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::Button("SAVE configuration", ImVec2(BUTTON_WIDTH, 0)))
+        if (drawScopedButton(
+                (config.cfg_type == CONFIG_TARGET_GLOBAL)
+                    ? ICON_FA_SAVE " Save Config <pill=#143d16 fg=#9effb0>ACTIVE</pill>###save_cfg"
+                    : ICON_FA_SAVE " Save Config###save_cfg",
+                saveBtnW, save_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
-        Tooltip(save_acf_tooltip);
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::Button("RESET configuration", ImVec2(BUTTON_WIDTH, 0)))
+        if (drawScopedButton(ICON_FA_UNDO " Reset Config###reset_cfg", resetBtnW,
+                             reset_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
         ImGui::EndDisabled();
-        Tooltip(reset_acf_tooltip);
 #else  /* !XRAAS_IS_EMBEDDED */
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        button_title = (config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? save_aircraft : save_aircraft + 2;
         ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
-        if (ImGui::Button(button_title, ImVec2(BUTTON_WIDTH, 0)))
+        if (drawScopedButton(
+                (config.cfg_type == CONFIG_TARGET_AIRCRAFT)
+                    ? ICON_FA_SAVE " Save Aircraft <pill=#143d16 fg=#9effb0>ACTIVE</pill>###save_aircraft"
+                    : ICON_FA_SAVE " Save Aircraft###save_aircraft",
+                saveBtnW, save_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
         }
-        Tooltip(save_acf_tooltip);
+        ImGui::EndDisabled();
         ImGui::TableNextColumn();
-        CenterText(" ");
+        {
+            const char *helpLabel = ICON_FA_QUESTION_CIRCLE " Configuration Scopes###cfg_scopes_help";
+            const float hBtnW = ImGui::CalcTextSize(ICON_FA_QUESTION_CIRCLE " Configuration Scopes").x +
+                                ImGui::GetStyle().FramePadding.x * 2.0f + 8.0f;
+            if (drawScopedButton(
+                    helpLabel, hBtnW,
+                    "Click to open an interactive **Configuration Scopes** reference card (Chapter 5).",
+                    kInfoBtn, kInfoHov, kInfoAct, kInfoTxt))
+            {
+                mCfgHelpOpen = !mCfgHelpOpen;
+            }
+            mCfgHelpAnchorMin = ImGui::GetItemRectMin();
+            mCfgHelpAnchorMax = ImGui::GetItemRectMax();
+        }
         ImGui::TableNextColumn();
-        if (ImGui::Button(reset_aircraft, ImVec2(BUTTON_WIDTH, 0)))
+        ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
+        if (drawScopedButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW,
+                             reset_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             reset_config(CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
         }
         ImGui::EndDisabled();
-        Tooltip(reset_acf_tooltip);
 
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        button_title = (config.cfg_type == CONFIG_TARGET_GLOBAL) ? save_global : save_global + 2;
         ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
-        if (ImGui::Button(button_title, ImVec2(BUTTON_WIDTH, 0)))
+        if (drawCenteredButton(
+                (config.cfg_type == CONFIG_TARGET_GLOBAL)
+                    ? ICON_FA_SAVE " Save Global <pill=#2e7d32>ACTIVE</pill>###save_global"
+                    : ICON_FA_SAVE " Save Global###save_global",
+                saveBtnW, save_glob_tooltip))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
-        Tooltip(save_glob_tooltip);
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (ImGui::Button(reset_global, ImVec2(BUTTON_WIDTH, 0)))
+        if (drawCenteredButton(ICON_FA_UNDO " Reset Global###reset_global", resetBtnW, reset_glob_tooltip))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
         ImGui::EndDisabled();
-        Tooltip(reset_glob_tooltip);
 #endif /* !XRAAS_IS_EMBEDDED */
 
         ImGui::EndTable();
     }
-    CenterText(" ");
+
+    if (mCfgHelpOpen)
+    {
+        ImGui::InfoBoxConfig ib;
+        ib.header.title = ICON_FA_INFO_CIRCLE " Configuration Hierarchy";
+        ib.header.badge_text = "Ch. 5";
+        ib.header.right_status_badge =
+            (config.cfg_type == CONFIG_TARGET_LIVERY)     ? "ACTIVE: AIRLINE"
+            : (config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? "ACTIVE: AIRCRAFT"
+                                                          : "ACTIVE: GLOBAL";
+        ib.default_wrap_width = 400.0f;
+        if (ImGui::BeginInfoBox("##xraas_cfg_scopes_infobox", &mCfgHelpOpen,
+                                mCfgHelpAnchorMin, mCfgHelpAnchorMax, ib))
+        {
+            ImGui::Markdown::TextWrapped(
+                "X-RAAS loads configuration files from **most specific to least specific** "
+                "(only the currently active scope and more-specific overrides can be saved):\n\n"
+                "<!-- table: borderless noheader cols=68,310 -->\n"
+                "| Scope | Precedence |\n"
+                "|---|---|\n"
+                "| <badge=#1e5f99>AIRLINE</badge> | Highest -- applies only to the current livery. |\n"
+                "| <badge=#2e7d32>AIRCRAFT</badge> | Applies to all liveries of the loaded aircraft. |\n"
+                "| <badge=#607d8b>GLOBAL</badge> | Fallback default for every compatible aircraft. |");
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::Spacing();
+            if (ImGui::Markdown::Button(
+                    ICON_FA_BOOK_OPEN " Open User Manual (Chapter 5)###open_ch5_manual",
+                    ImVec2(0.0f, 0.0f),
+                    "Preview hook for the upcoming in-sim `ImgDocWindow` Markdown manual."))
+            {
+                toast_overlay_post(
+                    "X-RAAS User Manual -- Chapter 5",
+                    "<badge=#1e5f99>PHASE 3 PREVIEW</badge> Interactive in-sim Markdown manual (`ImgDocWindow`) will jump directly to **Chapter 5: Configuration Files** here.",
+                    XRAAS_TOAST_INFO, 2, 6.0f, B_TRUE,
+                    "Hover to pause  --  <icon close /> Dismiss  --  Drag grip or right-drag",
+                    "xraas_manual_preview", B_FALSE);
+                mCfgHelpOpen = false;
+            }
+            ImGui::EndInfoBox();
+        }
+    }
+    ImGui::Dummy(ImVec2(0.0f, footerTextGap));
+    CenterText(COPYRIGHT_TITLE);
     CenterText(COPYRIGHT1);
     CenterText(COPYRIGHT2);
     CenterText(TOOLTIP_HINT);
 
-    CenterText(" ");
     if (config_status != NULL)
     {
         if (config_status_onerror)
@@ -850,10 +1434,20 @@ void SettingsWindow::buildInterface()
         ImGui::PopStyleColor();
     }
 
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar(3);
 }
 
 SettingsWindow *setup_window = nullptr;
+
+void gui_show_setup_window(void)
+{
+    if (setup_window != nullptr)
+    {
+        config_status = NULL;
+        config_status_onerror = B_FALSE;
+        setup_window->SetVisible(true);
+    }
+}
 
 void destroy_setup_window(void)
 {
@@ -1126,6 +1720,17 @@ void gui_fini(void)
     destroy_setup_window();
     unregister_commands();
     gui_inited = B_FALSE;
+}
+
+void gui_shutdown(void)
+{
+    toast_overlay_fini();
+    destroy_setup_window();
+    if (imgui_initied)
+    {
+        XPImgWindowCleanup();
+        imgui_initied = B_FALSE;
+    }
 }
 
 void gui_update(void)

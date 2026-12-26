@@ -34,6 +34,7 @@ extern "C" {
 
 void gui_init(void);
 void gui_fini(void);
+void gui_shutdown(void);
 void gui_update(void);
 
 #ifdef	__cplusplus

@@ -32,352 +32,383 @@
 extern "C" {
 #endif
 
+#define	CODE_CHIP(txt) "<code=#2b3440> " txt " </code>"
+
+#define	TIP_ONOFF(title, on_desc, off_desc) \
+	"### " title "\n" \
+	"<!-- table: borderless noheader cols=40,320 -->\n" \
+	"| State | Meaning |\n" \
+	"|---|---|\n" \
+	"| <pill=#2e7d32> ON </pill> | " on_desc " |\n" \
+	"| <pill=#607d8b>OFF</pill> | " off_desc " |"
+
 #define	MAN_REF(sect) \
-	"(Refer to section " sect " of the X-RAAS user manual for more " \
-	"information.)"
+	"\n\n<small>_Refer to X-RAAS user manual, section_ " CODE_CHIP(sect) ".</small>"
 
 static const char *enabled_tooltip =
-    "The master ON/OFF switch.\n"
-    "ON: X-RAAS starts up if the current aircraft is compatible.\n"
-    "OFF: X-RAAS startup is completely inhibited.";
+    TIP_ONOFF("Master Power Switch",
+        "X-RAAS starts up automatically when the loaded aircraft is compatible.",
+        "X-RAAS startup is _completely inhibited_.");
 
 #ifndef	XRAAS_IS_EMBEDDED
 static const char *allow_helos_tooltip =
-    "ON: permit startup if the current aircraft is a helicopter.\n"
-    "OFF: inhibit startup if the current aircraft is a helicopter.\n"
-    "(This setting doesn't affect other compatibility checks, such as the\n"
-    "minimum number of engines allowed or the minimum MTOW limit.\n"
+    TIP_ONOFF("Helicopter Compatibility",
+        "Permit startup if the loaded aircraft is a helicopter.",
+        "Inhibit startup in helicopters.")
+    "\n\n_Note: other checks such as minimum engines and minimum MTOW still apply._"
     MAN_REF("3");
 
 static const char *startup_notify_tooltip =
-    "ON: on startup, show a brief message at the bottom of the screen to\n"
-    "    indicate that X-RAAS is working correctly and what units of\n"
-    "    measure are used for distance callouts.\n"
-    "OFF: display of the startup message is inhibited.\n"
-    "(This setting doesn't inhibit startup of X-RAAS itself.)";
+    TIP_ONOFF("Startup Banner Notification",
+        "Show a brief toast notification on startup confirming X-RAAS is active and which distance units are in use.",
+        "Suppress the startup banner _(does not inhibit X-RAAS itself)_.");
 #endif	/* !XRAAS_IS_EMBEDDED */
 
 static const char *use_imperial_tooltip =
-    "ON: use feet as the unit of measure in annunciations.\n"
-    "OFF: use meters as the unit of measure in annunciations.\n"
-    "(This setting doesn't affect the units used on this configuration "
-    "screen.)";
+    TIP_ONOFF("Annunciation Distance Units",
+        "Call out distances in **feet**.",
+        "Call out distances in **meters**.")
+    "\n\n_Note: configuration values on this screen remain in their labeled units._";
 
 static const char *us_runway_numbers_tooltip =
-    "ON: pronounce single-digit runway numbers without a leading '0' "
-    "(e.g. '1L').\n"
-    "OFF: pronounce single-digit runway numbers with a leading '0' "
-    "(e.g. '01L').";
+    TIP_ONOFF("Single-Digit Runway Pronunciation",
+        "Pronounce without a leading zero (e.g. `1L`, `9R`).",
+        "Pronounce with a leading zero (e.g. `01L`, `09R`).");
 
 static const char *monitor_tooltips[NUM_MONITORS] = {
     /* APCH_RWY_ON_GND_MON */
-    "ON: the approaching runway on ground monitor is enabled.\n"
-    "OFF: the approaching runway on-ground monitor is disabled.\n"
+    TIP_ONOFF("Approaching Runway (Ground)",
+        "Announce when taxiing toward a runway.",
+        "Approaching-runway on-ground monitor disabled.")
     MAN_REF("4.1"),
     /* APCH_RWY_IN_AIR_MON */
-    "ON: the approaching runway in air monitor is enabled.\n"
-    "OFF: the approaching runway in air monitor is disabled.\n"
+    TIP_ONOFF("Approaching Runway (Airborne)",
+        "Announce runway alignment on final approach.",
+        "Airborne approaching-runway monitor disabled.")
     MAN_REF("4.11"),
     /* APCH_RWY_IN_AIR_SHORT_MON */
-    "ON: the approaching short runway in air monitor is enabled.\n"
-    "OFF: the approaching short runway in air monitor is disabled\n"
+    TIP_ONOFF("Approaching Short Runway (Airborne)",
+        "Issue a caution when approaching a runway shorter than the minimum landing distance.",
+        "Airborne short-runway caution disabled.")
     MAN_REF("4.11"),
     /* ON_RWY_LINEUP_MON */
-    "ON: the on-runway lineup monitor is enabled.\n"
-    "OFF: the on-runway lineup monitor is disabled.\n"
+    TIP_ONOFF("On Runway Lineup",
+        "Announce the runway identifier once lined up for takeoff.",
+        "On-runway lineup monitor disabled.")
     MAN_REF("4.2"),
     /* ON_RWY_LINEUP_SHORT_MON */
-    "ON: the on-runway (short runway) lineup monitor is enabled.\n"
-    "OFF: the on-runway (short runway) lineup monitor is disabled.\n"
+    TIP_ONOFF("Short Runway Lineup",
+        "Announce available distance remaining when lining up on a short runway.",
+        "Short-runway lineup monitor disabled.")
     MAN_REF("4.4"),
     /* ON_RWY_FLAP_MON */
-    "ON: the on-runway lineup late flap selection monitor is enabled.\n"
-    "OFF: the on-runway lineup late flap selection monitor is disabled.\n"
+    TIP_ONOFF("Late Flap Selection on Lineup",
+        "Issue a `FLAPS` caution if takeoff flaps are not set upon lining up.",
+        "On-runway flap check disabled.")
 #if	ACF_TYPE == FF_A320_ACF_TYPE
-    "NOTE: this monitor is not available on the Airbus A320.\n"
+    "\n\n<badge=#b86e00>NOTE</badge> _Not available on the Airbus A320._"
 #endif	/* ACF_TYPE == FF_A320_ACF_TYPE */
     MAN_REF("4.2"),
     /* ON_RWY_TKOFF_SHORT_MON */
-    "ON: the short runway takeoff monitor is enabled.\n"
-    "OFF: the short runway takeoff monitor is disabled.\n"
+    TIP_ONOFF("Short Runway Takeoff",
+        "Issue a caution when initiating takeoff with insufficient runway remaining.",
+        "Short-runway takeoff monitor disabled.")
     MAN_REF("4.5"),
     /* ON_RWY_HOLDING_MON */
-    "ON: the on-runway extended holding monitor is enabled.\n"
-    "OFF: the on-runway extended holding monitor is disabled.\n"
+    TIP_ONOFF("Extended Holding on Runway",
+        "Issue periodic `ON RUNWAY` reminders when holding on an active runway.",
+        "Extended runway-holding monitor disabled.")
     MAN_REF("4.3"),
     /* ON_TWY_TKOFF_MON */
-    "ON: the taxiway takeoff monitor is enabled.\n"
-    "OFF: the taxiway takeoff monitor is disabled.\n"
+    TIP_ONOFF("Taxiway Takeoff",
+        "Issue an `ON TAXIWAY` caution if accelerating to takeoff speed on a taxiway.",
+        "Taxiway takeoff monitor disabled.")
     MAN_REF("4.6"),
     /* DIST_RMNG_LAND_MON */
-    "ON: distance remaining callouts on landing are enabled.\n"
-    "OFF: distance remaining callouts on landing are disabled.\n"
+    TIP_ONOFF("Distance Remaining (Landing)",
+        "Announce runway distance remaining during rollout.",
+        "Landing distance-remaining callouts disabled.")
     MAN_REF("4.17"),
     /* DIST_RMNG_RTO_MON */
-    "ON: distance remaining callouts on rejected takeoff are enabled.\n"
-    "OFF: distance remaining callouts on rejected takeoff are disabled.\n"
+    TIP_ONOFF("Distance Remaining (Rejected Takeoff)",
+        "Announce runway distance remaining during an aborted takeoff (`RTO`).",
+        "Rejected-takeoff distance callouts disabled.")
     MAN_REF("4.17"),
     /* TWY_LAND_MON */
-    "ON: the taxiway landing monitor is enabled.\n"
-    "OFF: the taxiway landing monitor is disabled.\n"
+    TIP_ONOFF("Taxiway Landing",
+        "Issue a `CAUTION TAXIWAY` alert when approaching a taxiway to land.",
+        "Taxiway landing monitor disabled.")
     MAN_REF("4.15"),
     /* RWY_END_MON */
-    "ON: the runway ending distance remaining callout is enabled.\n"
-    "OFF: the runway ending distance remaining callout is disabled.\n",
+    TIP_ONOFF("Approaching Runway End",
+        "Issue `RUNWAY END` distance-remaining advisories near the end of the runway.",
+        "Runway-end distance callout disabled."),
     /* APCH_TOO_HIGH_UPPER_MON */
-    "ON: the 'TOO HIGH' approach monitor upper gate  is enabled.\n"
-    "OFF: the 'TOO HIGH' approach monitor upper gate  is disabled.\n"
+    TIP_ONOFF("Too High Approach (Upper Gate)",
+        "Enable the upper-gate `TOO HIGH` approach caution.",
+        "Upper-gate `TOO HIGH` monitor disabled.")
     MAN_REF("4.13"),
     /* APCH_TOO_HIGH_LOWER_MON */
-    "ON: the 'TOO HIGH' approach monitor lower gate is enabled.\n"
-    "OFF: the 'TOO HIGH' approach monitor lower gate is disabled.\n"
+    TIP_ONOFF("Too High Approach (Lower Gate)",
+        "Enable the lower-gate `TOO HIGH` approach caution.",
+        "Lower-gate `TOO HIGH` monitor disabled.")
     MAN_REF("4.13"),
     /* APCH_TOO_FAST_UPPER_MON */
-    "ON: the 'TOO FAST' approach monitor upper gate is enabled.\n"
-    "OFF: the 'TOO FAST' approach monitor upper gate is disabled.\n"
+    TIP_ONOFF("Too Fast Approach (Upper Gate)",
+        "Enable the upper-gate `TOO FAST` approach caution.",
+        "Upper-gate `TOO FAST` monitor disabled.")
     MAN_REF("4.14"),
     /* APCH_TOO_FAST_LOWER_MON */
-    "ON: the 'TOO FAST' approach monitor lower gate is enabled.\n"
-    "OFF: the 'TOO FAST' approach monitor lower gate is disabled.\n"
+    TIP_ONOFF("Too Fast Approach (Lower Gate)",
+        "Enable the lower-gate `TOO FAST` approach caution.",
+        "Lower-gate `TOO FAST` monitor disabled.")
     MAN_REF("4.14"),
     /* APCH_FLAPS_UPPER_MON */
-    "ON: the late flap selection approach monitor upper gate is enabled.\n"
-    "OFF: the late flap selection approach monitor upper gate is disabled.\n"
+    TIP_ONOFF("Landing Flaps (Upper Gate)",
+        "Enable upper-gate late landing-flap cautions.",
+        "Upper-gate landing-flap monitor disabled.")
     MAN_REF("4.12"),
     /* APCH_FLAPS_LOWER_MON */
-    "ON: the late flap selection approach monitor lower gate is enabled.\n"
-    "OFF: the late flap selection approach monitor lower gate is disabled.\n"
+    TIP_ONOFF("Landing Flaps (Lower Gate)",
+        "Enable lower-gate late landing-flap cautions.",
+        "Lower-gate landing-flap monitor disabled.")
     MAN_REF("4.12"),
     /* APCH_UNSTABLE_MON */
-    "ON: the unstable approach monitor is enabled. The conditions checked "
-    "depend\n"
-    "    on the lower gate setting of the respective approach monitor.\n"
-    "OFF: the unstable approach monitor is disabled.\n"
+    TIP_ONOFF("Unstable Approach",
+        "Announce `UNSTABLE` on final approach based on the active lower-gate monitor settings.",
+        "Unstable-approach monitor disabled.")
     MAN_REF("4.13"),
     /* ALTM_QNE_MON */
-    "ON: the QNE altimeter setting monitor mode is enabled.\n"
-    "OFF: the QNE altimeter setting monitor mode is disabled.\n"
+    TIP_ONOFF("QNE Altimeter Setting",
+        "Monitor standard `QNE` (`1013 hPa` / `29.92 inHg`) altimeter setting above transition altitude.",
+        "`QNE` altimeter monitor disabled.")
     MAN_REF("4.9"),
     /* ALTM_QNH_MON */
-    "ON: the QNH altimeter setting monitor mode is enabled.\n"
-    "OFF: the QNH altimeter setting monitor mode is disabled.\n"
+    TIP_ONOFF("QNH Altimeter Setting",
+        "Monitor local `QNH` altimeter setting below transition level.",
+        "`QNH` altimeter monitor disabled.")
     MAN_REF("4.9"),
     /* ALTM_QFE_MON */
-    "ON: the QFE altimeter setting monitor mode is enabled.\n"
-    "OFF: the QFE altimeter setting monitor mode is disabled.\n"
+    TIP_ONOFF("QFE Altimeter Setting",
+        "Monitor field-elevation `QFE` altimeter setting mode.",
+        "`QFE` altimeter monitor disabled.")
     MAN_REF("4.9"),
     /* LONG_LAND_MON */
-    "ON: the long landing monitor is enabled.\n"
-    "OFF: the long landing monitor is disabled.\n"
+    TIP_ONOFF("Long Landing",
+        "Issue a caution if touchdown occurs beyond the long-landing threshold.",
+        "Long-landing monitor disabled.")
     MAN_REF("4.16"),
-    /* LATE ROTATION_MON */
-    "ON: the late rotation on takeoff monitor is enabled.\n"
-    "OFF: the late rotation on takeoff monitor is disabled.\n"
+    /* LATE_ROTATION_MON */
+    TIP_ONOFF("Late Rotation",
+        "Warn if rotation has not been initiated before the remaining-runway threshold.",
+        "Late-rotation monitor disabled.")
     MAN_REF("4.7")
 };
 
 static const char *disable_ext_view_tooltip =
-    "ON: while the simulator view is external, audible playback and "
-    "display of visual overlay annunciations is inhibited.\n"
-    "OFF: while the simulator view is external, audible playback and "
-    "display of visual overlay annunciations is permitted.\n";
+    TIP_ONOFF("Silence in External Views",
+        "Suppress aural callouts and visual overlay alerts whenever the camera is outside the cockpit.",
+        "Allow aural and visual alerts in external views.");
 
 #ifndef	XRAAS_IS_EMBEDDED
 static const char *override_electrical_tooltip =
-    "ON: permit startup even if insufficient power is being applied "
-    "to the aircraft's electrical buses.\n"
-    "OFF: inhibit startup unless sufficient power is being applied "
-    "to the aircraft's electrical buses.\n";
+    TIP_ONOFF("Override Electrical Bus Check",
+        "Allow X-RAAS to run even when aircraft electrical buses are unpowered.",
+        "Require normal aircraft bus power before starting up.");
 #endif	/* !XRAAS_IS_EMBEDDED */
 
 static const char *override_replay_tooltip =
-    "ON: permit X-RAAS operation even if the simulator is currently in "
-    "replay mode.\n"
-    "OFF: inhibit X-RAAS operation if the simulator is currently in "
-    "replay mode.\n";
+    TIP_ONOFF("Replay Mode Operation",
+        "Permit X-RAAS annunciations during X-Plane replay playback.",
+        "Inhibit X-RAAS while the simulator is in replay mode.");
+
 static const char *use_tts_tooltip =
-    "ON: use the host operating system's text-to-speech function to "
-    "generate aural annunciations.\n"
-    "OFF: use X-RAAS's own audio playback to generate aural "
-    "annunciations.\n"
+    TIP_ONOFF("Operating System Text-to-Speech",
+        "Synthesize callouts using the OS text-to-speech engine.",
+        "Play X-RAAS's bundled recorded voice audio clips.")
 #if	LIN
-    "(NOTE: this feature is not available on Linux.)\n"
+    "\n\n<badge=#b86e00>NOTE</badge> _Not available on Linux._"
 #endif	/* LIN */
     ;
+
 static const char *speak_units_tooltip =
-    "ON: append the units of measure used to initial distance annunciations.\n"
-    "OFF: don't append the units of measure used to distance "
-    "annunciations.\n";
+    TIP_ONOFF("Speak Units of Measure",
+        "Append the distance unit (`FEET` or `METERS`) to initial distance callouts.",
+        "Omit the unit name from distance annunciations.");
+
 static const char *nd_alerts_enabled_tooltip =
-    "ON: permit issuing visual alerts on the ND or the screen overlay.\n"
-    "OFF: inhibit issuing visual alerts on the ND and the screen overlay.\n"
+    TIP_ONOFF("Visual ND / Overlay Alerts",
+        "Permit visual alerts on the Navigation Display (`ND`) or on-screen overlay.",
+        "Disable all visual alerts _(aural callouts remain active)_.")
     MAN_REF("3.2.2");
+
 static const char *nd_alert_overlay_enabled_tooltip =
-    "ON: permit display of visual alerts using the fallback on-screen "
-    "overlay.\n"
-    "OFF: inhibit display of visual alerts using the on-screen overlay.\n"
+    TIP_ONOFF("Fallback On-Screen Overlay",
+        "Permit displaying visual alerts via the on-screen overlay when native ND integration is unavailable.",
+        "Inhibit the on-screen visual alert overlay.")
     MAN_REF("3.2.2");
+
 static const char *nd_alert_overlay_force_tooltip =
-    "ON: always display visual alerts using the fallback on-screen overlay.\n"
-    "OFF: only display visual alerts using the on-screen overlay if the\n"
-    "    aircraft doesn't provide native display of visual alerts on the ND.\n"
+    TIP_ONOFF("Force On-Screen Overlay",
+        "_Always_ show visual alerts using the on-screen overlay, even if the aircraft supports native ND integration.",
+        "Only use the on-screen overlay when the aircraft does not render native ND alerts.")
     MAN_REF("3.2.2");
+
 static const char *openal_shared_tooltip =
-	"ON: X-RAAS should use an OpenAL audio driver context shared with the "
-	"rest of X-Plane.\n"
-	"OFF: X-RAAS should use its own dedicated OpenAL audio driver "
-	"context.\n";
+    TIP_ONOFF("OpenAL Audio Context Sharing",
+        "Share X-Plane's OpenAL audio driver context.",
+        "Create a dedicated OpenAL context for X-RAAS.");
+
 static const char *voice_female_tooltip =
-    "ON: the voice of aural annunciations is female.\n"
-    "OFF: the voice of aural annunciations is male.\n";
+    TIP_ONOFF("Annunciation Voice Gender",
+        "Use the **female** recorded voice set.",
+        "Use the **male** recorded voice set.");
+
 #if	ACF_TYPE == NO_ACF_TYPE
 static const char *min_engines_tooltip =
-    "Minimum number of engines the aircraft must have for it to be "
-    "considered an 'airliner' and permit X-RAAS startup.\n"
+    "Minimum number of engines the aircraft must have to be recognized as an _airliner_ and permit X-RAAS startup."
     MAN_REF("3");
+
 static const char *min_mtow_tooltip =
-    "Lowest value of the aircraft's Maximum TakeOff Weight (MTOW) "
-    "for it to be considered an 'airliner' and permit X-RAAS startup.\n"
+    "Lowest aircraft **Maximum Takeoff Weight (`MTOW`)** required to be recognized as an _airliner_ and permit X-RAAS startup."
     MAN_REF("3");
 #endif	/* ACF_TYPE == NO_ACF_TYPE */
+
 static const char *voice_volume_tooltip =
-    "The relative audio volume for aural annunciations\n";
+    "Relative audio gain for X-RAAS aural annunciations (`0 %` to `100 %`).";
+
 static const char *save_liv_tooltip =
-    "Save the current airline configuration. This configuration will then\n"
-    "only be applied if the current livery is loaded into the aircraft.\n"
-    "Otherwise the aircraft configuration will be loaded.\n"
+    "<badge=#1e5f99>AIRLINE</badge> Save the current settings for the **active livery** only. Loaded whenever this livery is selected; otherwise falls back to the aircraft configuration."
     MAN_REF("5");
+
 static const char *reset_liv_tooltip =
-    "Reset the airline configuration. If there is an aircraft \n"
-    "configuration, it will be applied. Otherwise, the default\n"
-    "configuration will be applied.\n"
+    "<badge=#1e5f99>RESET AIRLINE</badge> Remove the airline (livery) configuration. Falls back to the aircraft configuration if present, or plugin defaults."
     MAN_REF("5");
+
 #ifdef	XRAAS_IS_EMBEDDED
 static const char *save_acf_tooltip =
-    "Save the current aircraft configuration. This configuration\n"
-    "will then only be applied if no airline configuration exists\n"
-    "for the currently loaded livery.\n"
+    "<badge=#2e7d32>AIRCRAFT</badge> Save the current aircraft configuration. Applied whenever no livery-specific configuration exists."
     MAN_REF("5");
+
 static const char *reset_acf_tooltip =
-    "Reset the aircraft configuration to its default values.\n"
-    "If there is an airline configuration, it will be applied.\n"
-    "Otherwise, the default configuration will be applied.\n"
+    "<badge=#2e7d32>RESET AIRCRAFT</badge> Reset the aircraft configuration to defaults. If an airline configuration exists, it will still take precedence."
     MAN_REF("5");
 #else	/* !XRAAS_IS_EMBEDDED */
 static const char *save_acf_tooltip =
-    "Save the current configuration into the currently loaded aircraft.\n"
-    "The configuration will then only be applied to that specific aircraft.\n"
+    "<badge=#2e7d32>AIRCRAFT</badge> Save the current settings for the **currently loaded aircraft** only."
     MAN_REF("5");
+
 static const char *reset_acf_tooltip =
-    "Reset the aircraft-specific configuration to its default values.\n"
-    "If there is a global configuration, it will be applied. Otherwise,\n"
-    "the default configuration will be applied.\n"
+    "<badge=#2e7d32>RESET AIRCRAFT</badge> Remove the aircraft-specific configuration. Falls back to the global configuration if present, or plugin defaults."
     MAN_REF("5");
+
 static const char *save_glob_tooltip =
-    "Save the current configuration as the global configuration. The\n"
-    "configuration will be applied to any aircraft which doesn't have\n"
-    "its own aircraft-specific configuration.\n"
+    "<badge=#607d8b>GLOBAL</badge> Save as the **global** default applied to any aircraft that does not have its own aircraft-specific configuration."
     MAN_REF("5");
+
 static const char *reset_glob_tooltip =
-    "Reset the global configuration to its default values. If there is an\n"
-    "aircraft-specific configuration, it will be applied when the "
-    "associated\n"
-    "aircraft is loaded. Otherwise the default configuration will be applied.\n"
+    "<badge=#607d8b>RESET GLOBAL</badge> Reset the global configuration back to factory defaults _(aircraft-specific configs remain unaffected)_."
     MAN_REF("5");
 #endif	/* !XRAAS_IS_EMBEDDED */
+
 static const char *min_takeoff_dist_tooltip =
-    "The minimum runway length remaining that is considered to be safe\n"
-    "for conducting a takeoff. If the runway length remaining is less\n"
-    "than this value, caution annunciations will be issued.\n"
+    "Minimum runway length remaining considered safe for **takeoff**. Below this threshold, X-RAAS issues _short-runway_ caution annunciations."
     MAN_REF("4.4");
+
 static const char *min_landing_dist_tooltip =
-    "The minimum runway length remaining that is considered to be safe\n"
-    "for conducting a landing. If the runway length remaining is less\n"
-    "than this value, caution annunciations will be issued.\n"
+    "Minimum runway length remaining considered safe for **landing**. Below this threshold, X-RAAS issues _short-runway_ caution annunciations."
     MAN_REF("4.11");
+
 static const char *min_rotation_dist_tooltip =
-    "The minimum runway length remaining by which if the aircraft hasn't\n"
-    "initiated rotation, X-RAAS will start issuing runway length remaining\n"
-    "annunciations to warn of rapidly approaching the runway end.\n"
+    "Runway length remaining threshold by which, if the aircraft has not yet rotated, X-RAAS starts issuing distance-remaining warnings."
     MAN_REF("4.7");
+
 static const char *min_rotation_angle_tooltip =
-    "The minimum pitch angle relative to the runway slope above which\n"
-    "X-RAAS considers the aircraft to have initiated rotation for takeoff.\n"
+    "Minimum pitch angle relative to runway slope above which X-RAAS considers **rotation** to have been initiated."
     MAN_REF("4.7");
+
 static const char *stop_dist_cutoff_tooltip =
-    "On landing, do not initiate runway length remaining annunciations\n"
-    "as long as the runway length remaining is above this value.\n"
+    "During landing rollout, distance-remaining annunciations are suppressed while remaining runway length stays above this cutoff."
     MAN_REF("4.17");
+
 static const char *on_rwy_warn_initial_tooltip =
-    "Issue the first 'ON RUNWAY' annunciation for extended holding on the\n"
-    "runway after this number of seconds have elapsed.\n"
+    "Seconds of extended holding on an active runway before issuing the **first** `ON RUNWAY` reminder."
     MAN_REF("4.2");
+
 static const char *on_rwy_warn_repeat_tooltip =
-    "Issue subsequent 'ON RUNWAY' annunciations for extended holding\n"
-    "on the runway after this number of seconds have elapsed.\n"
+    "Seconds between **subsequent** `ON RUNWAY` reminders during extended runway holding."
     MAN_REF("4.2");
+
 static const char *on_rwy_warn_max_n_tooltip =
-    "Maximum number of 'ON RUNWAY' annunciations issued for extended "
-    "holding on the runway.\n"
+    "Maximum number of `ON RUNWAY` reminders issued for a single extended runway hold."
     MAN_REF("4.2");
+
 static const char *gpa_limit_mult_tooltip =
-    "Maximum glidepath angle multiplier for the TOO HIGH approach monitor.\n"
+    "Maximum glidepath-angle multiplier used by the `TOO HIGH` approach monitor."
     MAN_REF("4.13");
+
 static const char *gpa_limit_max_tooltip =
-    "Maximum absolute glidepath angle for the TOO HIGH approach monitor.\n"
+    "Maximum absolute glidepath angle (in degrees) used by the `TOO HIGH` approach monitor."
     MAN_REF("4.13");
+
 static const char *long_land_lim_abs_tooltip =
-    "Maximum distance from the approach threshold above which if the aircraft\n"
-    "has not yet touched down, the landing is considered a long/deep landing.\n"
+    "Maximum distance past the approach threshold before touchdown is flagged as a **long / deep landing**."
     MAN_REF("4.16");
+
 static const char *long_land_lim_fract_tooltip =
-    "Fraction of the runway length from the approach threshold above "
-    "which if the aircraft\n"
-    "has not yet touched down, the landing is considered a "
-    "long/deep landing.\n"
+    "Fraction of total runway length (`0.00` to `1.00`) past the threshold before touchdown is flagged as a **long / deep landing**."
     MAN_REF("4.16");
+
 static const char *nd_alert_timeout_tooltip =
-    "Number of seconds for which visual alerts are displayed on the ND.\n";
+    "Duration in seconds that visual alerts remain displayed on the ND or on-screen overlay.";
+
 #if	ACF_TYPE == NO_ACF_TYPE
 static const char *min_landing_flap_tooltip =
-    "Minimum relative flap handle position, including and above which the\n"
-    "flaps setting is considered a valid flaps setting for landing.\n"
+    "Minimum relative flap handle ratio (`0.00` to `1.00`) considered valid for **landing**."
     MAN_REF("4.2");
+
 static const char *min_takeoff_flap_tooltip =
-    "Minimum relative flap handle position, including and above which the\n"
-    "flaps setting is considered a valid flaps setting for takeoff.\n"
+    "Minimum relative flap handle ratio (`0.00` to `1.00`) considered valid for **takeoff**."
     MAN_REF("4.2");
+
 static const char *max_takeoff_flap_tooltip =
-    "Maximum relative flap handle position, including and below which the\n"
-    "flaps setting is considered a valid flaps setting for takeoff.\n"
+    "Maximum relative flap handle ratio (`0.00` to `1.00`) considered valid for **takeoff**."
     MAN_REF("4.2");
 #endif	/* ACF_TYPE == NO_ACF_TYPE */
+
 static const char *nd_alert_filter_tooltip =
-    "A filter which controls what visual alerts are displayed on the ND:\n"
-    "ALL: all visual alerts are displayed (routine, non-routine, caution).\n"
-    "NON-R: only non-routine and caution alerts are displayed.\n"
-    "CAUT: only caution alerts are displayed.\n"
+    "### Visual Alert Severity Filter\n"
+    "<!-- table: borderless noheader cols=50,315 -->\n"
+    "| Mode | Alerts Displayed |\n"
+    "|---|---|\n"
+    "| <badge=#1e5f99> ALL </badge> | Show all alerts _(routine, non-routine, and caution)_. |\n"
+    "| <badge=#b86e00>NON-R</badge> | Show non-routine and caution alerts only. |\n"
+    "| <badge=#c62828>CAUT</badge> | Show caution alerts only. |"
     MAN_REF("5.1");
+
 static const char *nd_alert_overlay_font_tooltip =
-    "Specifies the font file (TTF) to use for the ND alert overlay.\n"
-    "To revert to the default font, simply leave this text field empty.\n"
+    "Font file (" CODE_CHIP(".ttf") " / " CODE_CHIP(".otf") ") inside " CODE_CHIP("data/fonts/") " used for the ND alert overlay. Leave blank or set to " CODE_CHIP("default") " to use " CODE_CHIP("ShareTechMono-Regular.ttf") "."
     MAN_REF("5.1");
+
 static const char *nd_alert_overlay_font_size_tooltip =
-	"The pixel size of the font to use for the ND alert overlay.\n";
+    "Pixel size of the font rendered on the ND alert overlay.";
+
 static const char *say_deep_landing_tooltip =
-    "ON: long landing annunciations are 'DEEP LANDING'.\n"
-    "OFF: long landing annunciations are 'LONG LANDING'.\n"
-    "This setting does not control whether the long landing monitor is "
-    "enabled.\n"
+    TIP_ONOFF("Long Landing Phraseology",
+        "Announce <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>.",
+        "Announce <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge>.")
+    "\n\n_Note: this only changes the spoken phrase; use the Monitor Settings tab to enable or disable the monitor._"
     MAN_REF("4.16");
+
 #ifndef	XRAAS_IS_EMBEDDED
 static const char *auto_disable_notify_tooltip =
-    "When the currently loaded aircraft doesn't meet the minimum\n"
-    "requirements for X-RAAS to activate, X-RAAS displays a short message\n"
-    "at the bottom of the screen to point out that it is auto-inhibited.\n"
-    "This option controls whether this auto-inhibition message is displayed.\n"
-    "ON: the display of the auto-inhibition message is enabled.\n"
-    "OFF: the display of the auto-inhibition message is disabled.\n"
+    "### Auto-Inhibit Notification\n"
+    "When the loaded aircraft does not meet minimum requirements, X-RAAS can display a brief notice explaining why it auto-inhibited.\n\n"
+    "<!-- table: borderless noheader cols=40,320 -->\n"
+    "| State | Meaning |\n"
+    "|---|---|\n"
+    "| <pill=#2e7d32> ON </pill> | Display the auto-inhibit notification. |\n"
+    "| <pill=#607d8b>OFF</pill> | Stay silent when auto-inhibited. |"
     MAN_REF("5.1");
 #endif	/* !XRAAS_IS_EMBEDDED */
 

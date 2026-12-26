@@ -74,6 +74,7 @@ typedef enum {
 
 void play_msg(msg_type_t *msg, size_t msg_len, msg_prio_t prio);
 bool_t modify_cur_msg(msg_type_t *msg, size_t msg_len, msg_prio_t prio);
+void snd_sys_preview_msg(msg_type_t msg, double gain);
 
 bool_t snd_sys_init(const char *plugindir);
 void snd_sys_fini(void);

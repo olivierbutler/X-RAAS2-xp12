@@ -24,9 +24,9 @@
 #define XPImgWindow_h
 
 //#include "utilities.h"
-#include "font/fa-solid-900.inc"
 #include "font/IconsFontAwesome5.h"
 #include "ImgWindow.h"
+#include "contrib/imgee.h"
 //#include "data_ref_access.h"
 #include <XPLMUtilities.h>
 #include <XPLMDataAccess.h>
@@ -34,7 +34,7 @@
 #define WND_STANDARD_FONT "Resources/fonts/DejaVuSans.ttf"
 #define CN_WND_STANDARD_FONT "Resources/fonts/NotoSansCJK-SC-Regular.otf"
 
-constexpr int WND_FONT_SIZE = 14;
+constexpr int WND_FONT_SIZE = 15;
 constexpr ImU32 DEF_WND_BG_COL = IM_COL32(15, 15, 15, 240);
 
 namespace ImGui
@@ -84,13 +84,6 @@ namespace ImGui
         ImU32 colFg = IM_COL32(1, 1, 1, 0),
         ImU32 colBg = IM_COL32(1, 1, 1, 0),
         const ImVec2& size = ImVec2(0, 0));
-
-    /// @brief Draws a button with an icon
-    /// @param icon The icon to draw, expected to be a single char from an icon font
-    /// @param tooltip (optional) Tooltip text when hovering over the button
-    /// @param rightAligned (optional) Align button to the right of the content region?
-    /// @return Button pressed?
-    IMGUI_API bool ButtonIcon(const char* icon, const char* tooltip = nullptr, bool rightAligned = false);
 }
 
 //using namespace bPb;
@@ -202,22 +195,28 @@ enum WndStyle
 {
     WND_STYLE_NONE = 0, ///< unknown, not yet set style
     WND_STYLE_SOLID,    ///< solid window like settings
-    WND_STYLE_HUD,      ///< HUD-like window, transparent, lower layer in wnd-hierarchie
+    WND_STYLE_HUD,      ///< HUD-like self-decorated floating window
+    WND_STYLE_CHROME,   ///< self-decorated resizable window (ImGee WindowChrome)
 };
 
 inline XPLMWindowDecoration toDeco(WndStyle _s)
 {
-    return _s == WND_STYLE_HUD ? /*xplm_WindowDecorationSelfDecoratedResizable*/ xplm_WindowDecorationSelfDecorated : xplm_WindowDecorationRoundRectangle;
+    if (_s == WND_STYLE_CHROME)
+        return xplm_WindowDecorationSelfDecoratedResizable;
+    return _s == WND_STYLE_HUD ? xplm_WindowDecorationSelfDecorated : xplm_WindowDecorationRoundRectangle;
 }
 
 inline XPLMWindowLayer toLayer(WndStyle _s)
 {
-    return _s == WND_STYLE_HUD ? xplm_WindowLayerFlightOverlay : xplm_WindowLayerFloatingWindows;
+    (void)_s;
+    return xplm_WindowLayerFloatingWindows;
 }
 
 class XPImgWindow : public ImgWindow
 {
 public:
+    /// Optional Chinese font loaded in XPImgWindowInit()
+    static ImFont* fontChinese;
     /// The style this window operates in
     const WndStyle wndStyle;
     /// Return whether VR is enabled or not

@@ -21,7 +21,8 @@
 
 #include <cmath>
 #include "xp_img_window.h"
-//#include "xplane.h"
+#include "xraas2.h"
+#include <acfutils/helpers.h>
 #include <acfutils/log.h>
 
 #define FATAL_COULD_NOT_LOAD_FONT "Could not load GUI font %s"
@@ -94,13 +95,9 @@ namespace ImGui {
 		if (colFg != IM_COL32(1, 1, 1, 0))
 			PopStyleColor();
 
-		// do the tooltip
-		if (tip && IsItemHovered()) {
-			ImGui::BeginTooltip();
-			ImGui::PushTextWrapPos(300);
-			ImGui::TextUnformatted(tip);
-			ImGui::PopTextWrapPos();
-			ImGui::EndTooltip();
+		// do the tooltip (ImGee TimedTooltip Markdown)
+		if (tip && tip[0] != '\0') {
+			ImGui::TimedTooltip::Markdown::Text("%s", tip);
 		}
 
 		// return if button pressed
@@ -127,41 +124,22 @@ namespace ImGui {
 		if (colFg != IM_COL32(1, 1, 1, 0))
 			PopStyleColor();
 
-		// do the tooltip
-		if (tip && IsItemHovered()) {
-			ImGui::BeginTooltip();
-			ImGui::PushTextWrapPos(300);
-			ImGui::TextUnformatted(tip);
-			ImGui::PopTextWrapPos();
-			ImGui::EndTooltip();
+		// do the tooltip (ImGee TimedTooltip Markdown)
+		if (tip && tip[0] != '\0') {
+			ImGui::TimedTooltip::Markdown::Text("%s", tip);
 		}
 
 		// return if button pressed
 		return b;
 	}
-
-	IMGUI_API bool ButtonIcon(const char* label, const char* tooltip, bool rightAligned) {
-		// Setup colors for window sizing buttons
-		PushStyleColor(ImGuiCol_Text, LTIM_BTN_COL);                                         // very light gray
-		PushStyleColor(ImGuiCol_Button, IM_COL32_BLACK_TRANS);                               // transparent
-		PushStyleColor(ImGuiCol_ButtonHovered, GetColorU32(ImGuiCol_ScrollbarGrab));  // gray
-
-		if (rightAligned)
-			SetCursorPosX(GetWindowContentRegionMax().x - GetWidthIconBtn() - ImGui::GetStyle().ItemSpacing.x);
-
-		bool b = ButtonTooltip(label, tooltip);
-
-		// Restore colors
-		PopStyleColor(3);
-
-		return b;
-	}
 }
+
+ImFont* XPImgWindow::fontChinese = nullptr;
 
 XPImgWindow::XPImgWindow(WndMode _mode, WndStyle _style, WndRect _initPos) :
 	ImgWindow(_initPos.left(), _initPos.top(),
 		_initPos.right(), _initPos.bottom(),
-		toDeco(_style), toLayer(_style)),
+		toDeco(_style), toLayer(_style), true),
 	wndStyle(_style),
 	rectFloat(_initPos),
 	mIsVREnabled("sim/graphics/VR/enabled") {
@@ -286,49 +264,127 @@ float XPImgWindow::cbChangeWndMode(float, float, int, void* inRefcon) {
 	return 0.0f;
 }
 
+static ImFont* LoadFontWithFallback(
+	const std::string& primaryPath,
+	const std::string& fallbackPath,
+	float sizePx,
+	const ImWchar* ranges)
+{
+	ImFont* font = nullptr;
+	if (!primaryPath.empty() && file_exists(primaryPath.c_str(), nullptr)) {
+		font = ImgWindow::sFontAtlas->AddFontFromFileTTF(
+			primaryPath.c_str(), sizePx, nullptr, ranges);
+	}
+	if (!font && !fallbackPath.empty() && file_exists(fallbackPath.c_str(), nullptr)) {
+		font = ImgWindow::sFontAtlas->AddFontFromFileTTF(
+			fallbackPath.c_str(), sizePx, nullptr, ranges);
+	}
+#if defined(IMGWINDOW_ENABLE_FONTAWESOME)
+	if (font) {
+		// Merge full FontAwesome 5 Solid catalog with automatic -2px optical sizing
+		if (!ImgWindow::sFontAtlas->MergeFontAwesome(font)) {
+			logMsg("%s", WARN_NOT_LOADED_ICON_FONT);
+		}
+	}
+#endif
+	return font;
+}
+
 bool XPImgWindowInit() {
-		if (!ImgWindow::sFontAtlas)
-			ImgWindow::sFontAtlas = std::make_shared<ImgFontAtlas>();
+	if (ImgWindow::sFontAtlas)
+		return true;
+	ImgWindow::sFontAtlas = std::make_shared<ImgFontAtlas>();
 
-	
-	if (!ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesCyrillic())) {
-		logMsg( "%s %s", FATAL_COULD_NOT_LOAD_FONT, WND_STANDARD_FONT);
+#if defined(IMGUI_VERSION_NUM) && (IMGUI_VERSION_NUM >= 19200)
+	// ImGui v1.92+ rasterizes glyphs on demand, avoiding massive upfront atlas bakes
+	// for Cyrillic/CJK/FontAwesome glyph catalogs.
+	const ImWchar* latinRanges = nullptr;
+	const ImWchar* chineseRanges = nullptr;
+#else
+	const ImWchar* latinRanges = ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesCyrillic();
+	const ImWchar* chineseRanges = ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull();
+#endif
+
+	const std::string xpFonts = GetXPlanePath() + "Resources/fonts/";
+	const std::string pluginFonts = (xraas_plugindir && xraas_plugindir[0] != '\0')
+		? (std::string(xraas_plugindir) + DIRSEP_S "data" DIRSEP_S "fonts" DIRSEP_S)
+		: std::string();
+
+	const std::string aileronReg   = pluginFonts.empty() ? "" : (pluginFonts + "Aileron" DIRSEP_S "Aileron-Regular.otf");
+	const std::string aileronSemi  = pluginFonts.empty() ? "" : (pluginFonts + "Aileron" DIRSEP_S "Aileron-SemiBold.otf");
+	const std::string aileronBold  = pluginFonts.empty() ? "" : (pluginFonts + "Aileron" DIRSEP_S "Aileron-Bold.otf");
+	const std::string aileronItal  = pluginFonts.empty() ? "" : (pluginFonts + "Aileron" DIRSEP_S "Aileron-Italic.otf");
+	const std::string aileronBItal = pluginFonts.empty() ? "" : (pluginFonts + "Aileron" DIRSEP_S "Aileron-BoldItalic.otf");
+	const std::string shareMono    = pluginFonts.empty() ? "" : (pluginFonts + "ShareTechMono" DIRSEP_S "ShareTechMono-Regular.ttf");
+
+	const std::string xpReg   = xpFonts + "Roboto-Regular.ttf";
+	const std::string xpBold  = xpFonts + "Roboto-Bold.ttf";
+	const std::string xpMenlo = xpFonts + "Menlo-Regular.ttf";
+	const std::string xpMono  = xpFonts + "DejaVuSansMono.ttf";
+	const std::string xpFallback = GetXPlanePath() + WND_STANDARD_FONT;
+
+	// Canonical ImGee 9-slot typography suite:
+	// - Primary UI: X-Plane's crisp Roboto Regular/Bold (asc=+0.928, desc=-0.244,
+	//   vertically centered cleanly inside ImGui buttons/tabs) with Aileron fallback.
+	// - True Italics: X-RAAS's bundled Aileron Italic / BoldItalic (zero faux-italics).
+	// - Monospace: X-Plane's Menlo / DejaVuSansMono (asc=+0.928 -- exact 0.000 em
+	//   baseline match with Roboto!) at size-1 so inline code stays crisp and level.
+	ImFont* fontRegular = LoadFontWithFallback(xpReg, aileronReg, static_cast<float>(WND_FONT_SIZE), latinRanges);
+	if (!fontRegular) {
+		fontRegular = LoadFontWithFallback(xpFallback, "", static_cast<float>(WND_FONT_SIZE), latinRanges);
+	}
+	if (!fontRegular) {
+		logMsg("%s %s", FATAL_COULD_NOT_LOAD_FONT, WND_STANDARD_FONT);
 		return false;
 	}
 
-
-	ImgWindow::fontChinese = ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull());
-	if (!ImgWindow::fontChinese) {
-	// if (!ImgWindow::sFontAtlas->AddFontFromFileTTF((GetXPlanePath() + CN_WND_STANDARD_FONT).c_str(), WND_FONT_SIZE, nullptr,ImgWindow::sFontAtlas->getAtlas()->GetGlyphRangesChineseFull())) {
-		logMsg( "%s %s", FATAL_COULD_NOT_LOAD_FONT, CN_WND_STANDARD_FONT);
-		return false;
+	ImFont* fontTitle      = LoadFontWithFallback(xpBold,       aileronSemi, static_cast<float>(WND_FONT_SIZE + 2), latinRanges);
+	ImFont* fontSmall      = LoadFontWithFallback(xpReg,        aileronReg,  static_cast<float>(WND_FONT_SIZE - 2), latinRanges);
+	ImFont* fontBold       = LoadFontWithFallback(xpBold,       aileronBold, static_cast<float>(WND_FONT_SIZE),     latinRanges);
+	ImFont* fontBoldLarge  = LoadFontWithFallback(xpBold,       aileronBold, static_cast<float>(WND_FONT_SIZE + 3), latinRanges);
+	ImFont* fontMono       = LoadFontWithFallback(xpMenlo,      xpMono,      static_cast<float>(WND_FONT_SIZE - 1), latinRanges);
+	if (!fontMono) {
+		fontMono = LoadFontWithFallback(shareMono, "", static_cast<float>(WND_FONT_SIZE - 1), latinRanges);
 	}
-
-	ImFontConfig config;
-	config.MergeMode = true;
-
-	static ImVector<ImWchar> icon_ranges;
-	ImFontGlyphRangesBuilder builder;
-	builder.AddText(ICON_FA_QUESTION_CIRCLE);
-	builder.AddText(ICON_FA_HEADSET);
-	builder.AddText(ICON_FA_INFO);
-
- 
-	builder.BuildRanges(&icon_ranges);
-
-	if (!ImgWindow::sFontAtlas->AddFontFromMemoryCompressedTTF(
-		fa_solid_900_compressed_data,
-		fa_solid_900_compressed_size,
-		WND_FONT_SIZE,
-		&config,
-		icon_ranges.Data)) {
-		logMsg( "%s", WARN_NOT_LOADED_ICON_FONT);
+	ImFont* fontItalic     = LoadFontWithFallback(aileronItal,  xpReg,       static_cast<float>(WND_FONT_SIZE),     latinRanges);
+	ImFont* fontMonoMed    = LoadFontWithFallback(xpMenlo,      xpMono,      static_cast<float>(WND_FONT_SIZE),     latinRanges);
+	if (!fontMonoMed) {
+		fontMonoMed = LoadFontWithFallback(shareMono, "", static_cast<float>(WND_FONT_SIZE), latinRanges);
 	}
- 
+	ImFont* fontBoldItalic = LoadFontWithFallback(aileronBItal, xpBold,      static_cast<float>(WND_FONT_SIZE),     latinRanges);
+	ImFont* fontTiny       = LoadFontWithFallback(xpReg,        aileronReg,  static_cast<float>(WND_FONT_SIZE - 4), latinRanges);
+
+	ImGui::SetFontRole(ImGui::ImFontRole::Regular,         fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::Title,           fontTitle      ? fontTitle      : fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::Small,           fontSmall      ? fontSmall      : fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::Bold,            fontBold       ? fontBold       : fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::BoldLarge,       fontBoldLarge  ? fontBoldLarge  : (fontBold ? fontBold : fontRegular));
+	ImGui::SetFontRole(ImGui::ImFontRole::Monospace,       fontMono       ? fontMono       : fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::Italic,          fontItalic     ? fontItalic     : fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::MonospaceMedium, fontMonoMed    ? fontMonoMed    : (fontMono ? fontMono : fontRegular));
+	ImGui::SetFontRole(ImGui::ImFontRole::BoldItalic,      fontBoldItalic ? fontBoldItalic : (fontBold ? fontBold : fontRegular));
+	ImGui::SetFontRole(ImGui::ImFontRole::Heading1,        fontBoldLarge  ? fontBoldLarge  : (fontBold ? fontBold : fontRegular));
+	ImGui::SetFontRole(ImGui::ImFontRole::Heading2,        fontTitle      ? fontTitle      : fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::Heading3,        fontBold       ? fontBold       : fontRegular);
+	ImGui::SetFontRole(ImGui::ImFontRole::Tiny,            fontTiny       ? fontTiny       : (fontSmall ? fontSmall : fontRegular));
+
+	XPImgWindow::fontChinese = LoadFontWithFallback(
+		GetXPlanePath() + CN_WND_STANDARD_FONT, "", static_cast<float>(WND_FONT_SIZE), chineseRanges);
+	if (!XPImgWindow::fontChinese) {
+		logMsg("%s %s", FATAL_COULD_NOT_LOAD_FONT, CN_WND_STANDARD_FONT);
+	}
 
 	return true;
 }
 
 void XPImgWindowCleanup() {
+	ImGui::ClearFontRoles();
+#if defined(IMGUI_VERSION_NUM) && (IMGUI_VERSION_NUM >= 19200)
+	if (ImGui::GetCurrentContext() != nullptr) {
+		ImGui::GetIO().Fonts = nullptr;
+	}
+#endif
+	XPImgWindow::fontChinese = nullptr;
 	ImgWindow::sFontAtlas.reset();
+	ImgWindow::Shutdown();
 }

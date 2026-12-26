@@ -404,3 +404,19 @@ snd_sys_set_shared(bool_t flag)
 {
 	openal_shared = flag;
 }
+
+void
+snd_sys_preview_msg(msg_type_t msg, double gain)
+{
+	if (msg >= NUM_MSGS)
+		return;
+	if (xraas_state != NULL && xraas_state->config.use_tts) {
+		XPLMSpeakString(voice_msgs[msg].text);
+		return;
+	}
+	if (!inited || voice_msgs[msg].wav == NULL)
+		return;
+	wav_set_gain(voice_msgs[msg].wav, gain);
+	wav_stop(voice_msgs[msg].wav);
+	(void) wav_play(voice_msgs[msg].wav);
+}
