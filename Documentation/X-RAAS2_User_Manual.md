@@ -1,5 +1,5 @@
 <!-- doc-style-pdf: preset=manual toc=2 -->
-<!-- doc-style-ui: h1-scale=1.28 h2-scale=1.15 h3-scale=1.04 h4-scale=1.00 -->
+<!-- doc-style-ui: h1-scale=1.80 h2-scale=1.36 h3-scale=1.12 h4-scale=1.02 h1-space=2 h2-space=10 h3-space=6 h4-space=4 h1-space-after=4 h2-space-after=4 h3-space-after=1 h4-space-after=0 -->
 
 # X-RAAS 2.8 User Manual
 
@@ -10,15 +10,12 @@
 > You can read and search this User Manual live inside X-Plane (in 2D, Pop-Out, or VR) from **Plugins > X-RAAS > View Documentation > User Manual (In-Sim)** or directly from the **Configuration Scopes** help card in the X-RAAS Configuration window.
 
 ## 1. Introduction
-
 X-RAAS implements a simulation of the Honeywell Runway Awareness and Advisory System (RAAS) *(Note: More specifically, the [SmartRunway and SmartLanding](https://aerospace.honeywell.com/en/products/safety-and-connectivity/smartrunway-and-smartlanding) products.)*, which is itself a set of software extensions to the Enhanced Ground Proximity Warning System (EGPWS) computer. RAAS monitors the aircraft's GPS position and other sensor inputs to construct a picture of the aircraft's position relative to runways and several other threat conditions. When a potentially hazardous condition is detected, RAAS issues caution and warning aural annunciations and visual advisories. X-RAAS models most of these annunciations.
 
 ### 1.1 Disclaimer
-
 X-RAAS is **NOT** meant for flight training or use in real avionics. Its performance can seriously deviate from the real world system, so **DO NOT** rely on it for anything critical. It was created solely for entertainment use. This project has **no** ties to Honeywell or Laminar Research.
 
 ## 2. Installation
-
 To install X-RAAS, simply extract the installation ZIP archive into the plugins folder. Once installed, X-RAAS will begin to function automatically. After installation, your X-Plane folder structure should look like this:
 
 ```text
@@ -36,7 +33,6 @@ X-RAAS checks for updates to airport scenery or the navigational database in the
 > Updates to *existing scenery packages* might not be detected, as X-RAAS doesn't attempt to detect file modifications. If you have modified existing scenery packages and would like to force X-RAAS to refresh its airport data cache, use the menu entry "Plugins" -> "X-RAAS" -> "Recreate data cache".
 
 ### 2.1 Upgrading from X-RAAS 1.0
-
 Version 2.0 is a complete rewrite of X-RAAS and as such, an existing X-RAAS 1.0 installation is obsolete and can be removed from the `Resources/plugins/FlyWithLua/Scripts` folder.
 
 If you have been using customized configuration files in X-RAAS 1.0, you can carry these customization over into X-RAAS 2.0 without much difficulty. To transfer the global configuration, simply copy the `X-RAAS.cfg` file from the `Resources/plugins/FlyWithLua/Scripts` folder into the new global configuration file location in `<X-Plane>/Output/preferences`. The per-aircraft configuration file location has not changed, so there is no need to move the per-aircraft configuration files.
@@ -46,7 +42,6 @@ Please also refer to section [5.1 Graphical configuration](#51-graphical-configu
 ## 3. Activating X-RAAS in the aircraft
 
 ### 3.1 Aircraft type requirements
-
 X-RAAS automatically begins functioning as soon as electrical power is applied to the aircraft's primary avionics systems. Normally, RAAS is only used by airliners with a sophisticated EGPWS. RAAS advisories and performance monitoring can be a poor fit for small general aviation aircraft or aircraft with performance significantly different from airliners. To avoid producing spurious annunciations in unsuitable aircraft, X-RAAS checks during startup if the aircraft currently loaded in the simulator meets all of the following criteria:
 
 - The aircraft *isn't* a helicopter.
@@ -60,7 +55,6 @@ Please note that not all features are available on all aircraft models due to co
 ### 3.2 Annunciation mechanism and aircraft integration
 
 #### 3.2.1 Aural annunciations
-
 Aural annunciations are made normally through the aircraft's loudspeaker system. The following details of aural annunciations can be adjusted (refer to section [5. Configuration](#5-configuration) for details on configuring X-RAAS):
 
 - Audio volume.
@@ -72,7 +66,6 @@ Aural annunciations are made normally through the aircraft's loudspeaker system.
 If the current simulator view is external, aural annunciations are suppressed.
 
 #### 3.2.2 Visual annunciations
-
 If visual annunciations are supported, they are performed in one of two ways:
 
 - Overlaid in large type on the aircraft's navigation or multifunction displays in the 3D cockpit (see Figure 1 and Figure 2).
@@ -93,11 +86,9 @@ Please note that not all real aircraft feature visual annunciations in their avi
 <!-- pagebreak -->
 
 ## 4. Advisories
-
 This section lists all the various routine, non-routine and caution advisories X-RAAS can issue for various potential hazards. It is organized by phase of flight, starting with initially approaching a runway on the ground for takeoff and progressing towards a landing and runway exit.
 
 ### 4.1 Approaching a runway on the ground
-
 X-RAAS constructs a virtual bounding box around each runway which extends laterally approximately 1.5x the runway width from the runway centerline and 2,000 feet longitudinally from each runway threshold *(Note: If the runway has a displaced threshold, the bounding box is extended to encompass it completely, but the 2,000 ft buffer is not extended from the displaced end. Stopways are not placed in the bounding box.)*. The purpose of this 2,000 ft extension is to warn when nearing a runway's approach sector. X-RAAS will issue an advisory when the aircraft's nose is approximately 1 second from penetrating this bounding box (calculated based on ground speed). The advisory names the runway end closest to the aircraft.
 
 <!-- keep-together -->
@@ -113,7 +104,6 @@ Where 'XX' is the runway identifier. The advisory is inhibited when ground speed
 <!-- pagebreak -->
 
 ### 4.2 Lined up on runway for takeoff
-
 <img src="images/on_rwy.png" align="right" width="280" lightbox="true" alt="Lined up on runway for takeoff" caption="Lined up on runway for takeoff" />
 
 This annunciation is made initially on lining up on a runway (aircraft heading is within 20 degrees of runway heading). The aural advisory is accompanied by a routine green visual advisory:
@@ -127,7 +117,6 @@ Where 'XX' is the runway identifier. This annunciation may be supplemented by an
 <br clear="all"/>
 
 ### 4.3 Extended holding on a runway
-
 If the aircraft holds in position on a runway for an extended period of time, the on-runway annunciation repeats as a non-routine advisory at configurable intervals. Holding in position is defined as the aircraft being aligned with a runway while its ground speed doesn't exceed 4 knots. The aural annunciation is repeated twice per interval (e.g. "ON RUNWAY 09 RIGHT, ON RUNWAY 09 RIGHT") and displays an amber non-routine 'ON XX' visual advisory. The default intervals are defined as follows:
 
 - Delay until the initial annunciation: 60 seconds
@@ -139,7 +128,6 @@ After the advisory has been repeated for the maximum number of times, further ad
 <!-- pagebreak -->
 
 ### 4.4 Lined up on runway too short for takeoff
-
 <img src="images/on_rwy_short.png" align="right" width="280" lightbox="true" alt="Lined up on runway too short for takeoff" caption="Lined up on runway too short for takeoff" />
 
 If the runway length remaining for takeoff is below an operator-defined minimum for a safe takeoff, the "ON RUNWAY" annunciation described in subsection [4.2 Lined up on runway for takeoff](#42-lined-up-on-runway-for-takeoff) is supplemented by a runway distance remaining readout, rounded down to the nearest 100 feet or meters. The aural advisory is accompanied by a non-routine amber visual advisory on the ND:
@@ -151,7 +139,6 @@ Where 'XX' is the runway identifier and 'YY' is the runway length remaining in h
 <br clear="all"/>
 
 ### 4.5 Short runway takeoff
-
 <img src="images/rwy_short_takeoff.png" align="right" width="280" lightbox="true" alt="Short runway takeoff" caption="Short runway takeoff" />
 
 If takeoff is attempted on a runway with runway length remaining below an operator defined minimum, once ground speed exceeds 40 knots, a caution annunciation is generated: "CAUTION! SHORT RUNWAY! SHORT RUNWAY!" The aural advisory is accompanied by a caution amber visual advisory on the ND:
@@ -161,7 +148,6 @@ If takeoff is attempted on a runway with runway length remaining below an operat
 <br clear="all"/>
 
 ### 4.6 Taxiway takeoff
-
 <img src="images/twy_takeoff.png" align="right" width="280" lightbox="true" alt="Taxiway takeoff" caption="Taxiway takeoff" />
 
 This annunciation warns of attempting takeoff on a taxiway, typically after missing a turn onto the intended departure runway. The conditions for triggering this annunciation are:
@@ -178,7 +164,6 @@ The aural advisory is accompanied by a caution amber visual advisory on the ND:
 <!-- pagebreak -->
 
 ### 4.7 Late rotation on takeoff
-
 <img src="images/takeoff_roll.png" align="right" width="280" lightbox="true" alt="Late rotation on takeoff" caption="Late rotation on takeoff" />
 
 If the aircraft is on a runway and accelerates past 40 knots ground speed, X-RAAS switches into takeoff mode. Normally most annunciations are inhibited during this mode, however, if the runway length remaining drops below an operator-defined value and rotation has not yet been initiated, X-RAAS will start to issue runway length remaining annunciations to notify the crew of the rapidly approaching runway end and the need to initiate rotation as soon as possible. No visual advisories are generated.
@@ -186,7 +171,6 @@ If the aircraft is on a runway and accelerates past 40 knots ground speed, X-RAA
 <br clear="all"/>
 
 ### 4.8 Rejected takeoff
-
 In takeoff mode (on runway and ground speed greater than 40 knots), X-RAAS closely monitors the aircraft's ground speed. If the aircraft decelerates 5 knots below the maximum ground speed attained during the takeoff roll, X-RAAS assumes that the takeoff is being rejected. During a rejected takeoff, if runway length remaining decreases below 9000 feet or 2700 meters, X-RAAS will start to issue runway length remaining annunciations. No visual advisories are generated.
 
 <!-- keep-together -->
@@ -196,7 +180,6 @@ In takeoff mode (on runway and ground speed greater than 40 knots), X-RAAS close
 <!-- pagebreak -->
 
 ### 4.9 Altimeter setting climbing through transition altitude
-
 X-RAAS determines the transition altitude based on database information for the closest airport to the aircraft. If the aircraft climbs through the transition altitude, X-RAAS monitors the barometric altimeter subscale setting. If by 30 seconds after transitioning the subscale is not set to QNE (1013.25 hPa or 29.92 in.Hg), the following advisory is issued: "ALTIMETER SETTING". This is to prevent incorrect altitude readings in cruise, which increases the possibility of traffic collisions. The aural advisory is accompanied by a caution amber visual advisory on the ND:
 
 > **Visual Advisory (amber caution):** `ALTM SETTING`
@@ -210,7 +193,6 @@ Please note that this advisory might not be available if transition altitude is 
 <!-- pagebreak -->
 
 ### 4.10 Altimeter setting descending through transition level
-
 This is the reverse advisory to the altimeter setting advisory during climb. X-RAAS determines the transition level based on the navigational database entries of the airport closest to the aircraft. If a fixed transition level is not published, X-RAAS calculates the lowest possible transition level based on barometric pressure readings, GPS calculated elevation AMSL and a published transition altitude, such that the calculated transition level is equal in true elevation AMSL to the transition altitude. Please note that this fallback mechanism might not be as accurate as using the ATC-assigned transition level, so reliance on this annunciation to determine the correct transition level is prohibited.
 
 Once the aircraft descends through the transition level, X-RAAS monitors the barometric altimeter reading and GPS-calculated altitude:
@@ -229,7 +211,6 @@ The aural advisory is accompanied by a caution amber visual advisory on the ND:
 <!-- /keep-together -->
 
 ### 4.11 Approaching a runway to land
-
 To facilitate proper runway alignment, X-RAAS issues a runway approach annunciation also when approaching a runway from the air with the intention to land. The following conditions need to be met for this annunciation:
 
 - Within approximately 3 nm of a runway.
@@ -254,7 +235,6 @@ Where 'XX' is the runway identifier and 'YY' is the runway length available in h
 <!-- /keep-together -->
 
 ### 4.12 Late flap selection during approach to land
-
 X-RAAS also monitors the flaps configuration *(Note: See parameter `min_landing_flap` in section [5. Configuration](#5-configuration).)* during an approach to land and issues flaps advisories in case flaps are not in the proper setting for landing at certain periods during the approach, based on height above runway threshold:
 
 - 950 feet to 600 feet, aural: "FLAPS (pause) FLAPS", visual:`FLAPS`
@@ -273,7 +253,6 @@ All visual alerts are generated at the caution level. This annunciation is inhib
 <!-- /keep-together -->
 
 ### 4.13 Steep descent late in the approach to land
-
 To protect against steep descents late in the landing approach and "dive bombing it" at the last moment, X-RAAS calculates the aircraft glide path angle and compares it with the optimal glide path angle stored in the database for the runway. If the actual glide path angle exceeds a limiting angle, X-RAAS issues caution advisories, depending on height above runway threshold:
 
 - 950 feet to 600 feet: aural: "TOO HIGH (pause) TOO HIGH" visual:`TOO HIGH`
@@ -297,7 +276,6 @@ The algorithm for calculating the limiting glide path angle is based on the airc
 <!-- /keep-together -->
 
 ### 4.14 Excessive airspeed on approach
-
 This check monitors airspeed during an approach and compares it with the landing speed set in the FMS. If the indicated airspeed becomes excessive while passing through pre-determined height gates above threshold elevation, X-RAAS will issue the following annunciations:
 
 - 950 feet to 600 feet: aural: "TOO FAST (pause) TOO FAST" visual:`TOO FAST`
@@ -321,7 +299,6 @@ The amount of speed margin allowed above the landing speed depends on the height
 Please note that excessive approach speed monitoring requires aircraft-specific integration. Refer to section [7. Feature compatibility](#7-feature-compatibility) for a list of aircraft which support this feature.
 
 ### 4.15 Attempting to land on a parallel taxiway
-
 Many airports feature runways with close parallel taxiways. Under certain conditions, these can look very similar to each other during final approach and lead to confusion as to which is the runway and which is a taxiway. This increases the risk of an aircraft attempting to land on a taxiway.
 
 To help in preventing this hazard, X-RAAS closely monitors an aircraft's position during the final stages of approach. If X-RAAS detects all of the following conditions, it will issue a caution advisory:
@@ -339,7 +316,6 @@ The advisory is inhibited if the aircraft descends below 100 feet radio altitude
 <!-- /keep-together -->
 
 ### 4.16 Long landing/Deep landing
-
 This annunciation protects against excessive floating on landing or an incorrectly executed too high or too fast approach, resulting in touch down very far down the runway and potentially insufficient runway length available for rollout. For this annunciation to trigger, all of the following conditions must be met:
 
 - The aircraft is above the runway.
@@ -355,7 +331,6 @@ X-RAAS will initially annunciate "LONG LANDING!" twice and the remaining runway 
 > **Visual Advisory (amber caution):** `LONG LANDING`
 
 ### 4.17 Landing rollout runway length remaining
-
 During landing rollout, X-RAAS closely monitors aircraft position, ground speed and deceleration. X-RAAS will start issuing runway distance remaining annunciations in 1,000 foot or 300 meter increments if all of the following conditions are met:
 
 - the remaining runway length is less than 5,000 feet or 1,500 meters (configurable as an operator-defined value *(Note: See parameter `stop_dist_cutoff` in section [5. Configuration](#5-configuration).)*),
@@ -382,7 +357,6 @@ The runway length remaining is calculated based on the position of the threshold
 | 100 | 30 | 60 |
 
 ### 4.18 Go-around
-
 During go-around, runway length remaining annunciations are inhibited as soon as the aircraft climbs through 5 feet radio altitude and the following two conditions are met:
 
 - radio altitude is below 100 feet
@@ -391,7 +365,6 @@ During go-around, runway length remaining annunciations are inhibited as soon as
 If the rate of climb decays to below 300 feet per minute, runway length remaining annunciations are continued. If the aircraft climbs through 100 feet radio altitude, runway length remaining annunciations are not performed even if the aircraft resumes level flight.
 
 ### 4.19 Runway exit via high-speed exit taxiways
-
 To support efficient high-traffic-density operations, landing traffic needs to be able to exit the runway environment after landing in an expeditious manner. To this end, many airports feature "high-speed exit" taxiways. These taxiways, rather than connecting to the runway at right angles, connect at relatively shallow angles, allowing landing traffic to maintain higher speed when turning off the runway. To support high-speed rollouts onto these kinds of taxiways, X-RAAS monitors groundspeed and aircraft position relative to the runway after landing. If the aircraft exceeds a limiting ground speed, this annunciation will be generated: "CAUTION! ON TAXIWAY! ON TAXIWAY!" and `ON TAXIWAY` on the ND.
 
 - As long as the aircraft remains on a runway, no limiting ground speed is imposed.
@@ -403,11 +376,9 @@ To support efficient high-traffic-density operations, landing traffic needs to b
 <!-- /keep-together -->
 
 ## 5. Configuration
-
 Just like the real system, X-RAAS can be extensively customized to suit the particular operational requirements of an aircraft or airline. For this purpose, X-RAAS contains both a graphical and textual configuration interface. Both interfaces have equivalent capability. The graphical configuration system simply generates a text configuration that is then stored on disk and read by X-RAAS during startup.
 
 ### 5.1 Graphical configuration
-
 To invoke the graphical configuration interface, choose "Plugins" -> "X-RAAS" -> "X-RAAS configuration" from the simulator's main menu. This will bring up the main configuration window shown in Figure 21, Figure 22 and Figure 23.
 
 <!-- keep-together -->
@@ -502,7 +473,6 @@ When open, the window will reflect the state of the current configuration of X-R
 }
 
 ### 5.2 Text-based configuration
-
 The text-based configuration file is called `X-RAAS.cfg`. A sample file is provided in the `sample-config` folder in the X-RAAS distribution package. You can open it up in any text editor such as Notepad or TextEdit. Please note, that the file must first be moved to a different folder if you want to use it (see section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading)). The configuration file is simply a set of lines in the following format:
 
 ```text
@@ -519,7 +489,6 @@ Anything following a hash sign (#) is considered a comment and ignored by X-RAAS
 ```
 
 ### 5.3 Configuration storage and loading
-
 X-RAAS supports three kinds of saved configurations, depending on the configuration file name found in the X-plane preferences folder. The files are loaded in the following order (the 1st file founded is used):
 
 - **Airline configuration:** This configuration is stored in the global X-Plane configuration folder in the file X-RAAS_AIRCRAFT-FOLDERNAME_LIVERY-FOLDERNAME.cfg<br/> (i.e. "`Output/preferences/X-RAAS_ToLiss_A32N_AIR_France_F-GNEO.cfg`").<br/>\
@@ -542,7 +511,6 @@ If no custom configuration was found, X-RAAS reverts to its hard-coded default s
 The sample configuration file shipped with X-RAAS contains a list of all settable parameters with comments on what they do (though all lines are commented out, so all parameters are set to their defaults). Refer to the sample configuration file for a reference on all parameters.
 
 ## 6. Electrical system integration
-
 X-RAAS is internally connected to electrical bus #1 and #2 in the aircraft (normally the "left" and "right" electrical bus) and is also subject to the master "Avionics on" switch (if installed on the aircraft). Losing power on both electrical buses or setting the master avionics switch to the "off" position will result in X-RAAS shutting down. X-RAAS requires a minimum of at least 11 Volts to be present on one of the electrical buses to operate and nominally consumes around 40 Watts of power.
 
 In case your aircraft model is having integration problems with X-RAAS, it is possible to disable X-RAAS's electrical checks and have it always turn on, regardless of power state on the aircraft's electrical buses. See the `override_electrical` parameter described in section [5. Configuration](#5-configuration).
@@ -550,7 +518,6 @@ In case your aircraft model is having integration problems with X-RAAS, it is po
 <!-- pagebreak -->
 
 ## 7. Feature compatibility
-
 The following table lists aircraft-specific feature compatibility. Features and monitors not listed in the table's columns are supported on all aircraft.
 
 | **Aircraft Model Name** | **GTO** | **GFO** | **VAND** | **VAO** | **EASM** |
@@ -589,13 +556,11 @@ The following table lists aircraft-specific feature compatibility. Features and 
 ## 8. About the X-RAAS project
 
 ### 8.1 Author
-
 X-RAAS was written by Sašo Kiselkov. You can contact the author at:
 
 [skiselkov@gmail.com](mailto:skiselkov@gmail.com)
 
 ### 8.2 Acknowledgements
-
 The X-RAAS project would like to thank the following people for their valuable help in testing, reporting bugs and suggesting improvements to X-RAAS.
 
 - Chris Hargreaves
@@ -605,7 +570,6 @@ The X-RAAS project would like to thank the following people for their valuable h
 - Olivier Butler [v2.3+ builds]
 
 ### 8.3 Versions history
-
 - 2.8 Fix xp crashes at exit on linux platform
 - 2.7 Fix EASM (Excessive Approach Speed Monitor) calculation when override datarefs are used, update ND_overlays.cfg file, adding : FF B777 V2
 - 2.6 Revamped config window, update ND_overlays.cfg file, adding : FF B757, Toliss A339
@@ -617,7 +581,6 @@ The X-RAAS project would like to thank the following people for their valuable h
 - 2.0 Initial version
 
 ### 8.4 License
-
 X-RAAS is open-source software distributed under the terms of the **Common Distribution and Development License**. A copy of the license text is included in the software package in the `COPYING` file. The quick'n'dirty of the terms of this license:
 
 1. You can copy, modify, run and use X-RAAS in any way you want.

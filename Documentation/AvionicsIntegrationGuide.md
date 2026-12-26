@@ -1,5 +1,5 @@
 <!-- doc-style-pdf: preset=manual toc=2 -->
-<!-- doc-style-ui: h1-scale=1.28 h2-scale=1.15 h3-scale=1.04 h4-scale=1.00 -->
+<!-- doc-style-ui: h1-scale=1.80 h2-scale=1.36 h3-scale=1.12 h4-scale=1.02 h1-space=2 h2-space=10 h3-space=6 h4-space=4 h1-space-after=4 h2-space-after=4 h3-space-after=1 h4-space-after=0 -->
 
 # X-RAAS 2 Avionics Integration Guide
 
@@ -10,13 +10,11 @@
 > Developers and aircraft builders can open this guide live inside X-Plane from **Plugins > X-RAAS > View Documentation > Avionics Integration Guide (In-Sim)** alongside the live dataref reference.
 
 ## 1. Introduction
-
 This guide details is meant for aircraft cockpit builders and developers who wish to integrate X-RAAS into their avionics package. Integration has many benefits, such as enabling the display of visual alerts on the aircraft's navigation display in the 3D cockpit and the ability to control the behavior of the stabilized approach monitor.
 
 X-RAAS can be installed either globally in `Resources/plugins` or can be embedded directly in the aircraft model in the plugins subfolder of that model. See section [6. Embedding X-RAAS into your aircraft](#6-embedding-x-raas-into-your-aircraft) for more information on how properly embed X-RAAS. Regardless of the method of delivery, however, X-RAAS's interface doesn't change.
 
 ## 2. Receiving visual alert messages
-
 In many situations, when the plugin generates an aural annunciation, it can also generate a visual advisory. This is normally meant to be displayed on the navigation display or a similar such display device in the cockpit. However, since X-RAAS can't directly paint onto the 3D cockpit, this needs to be provided by the aircraft's 3D cockpit logic itself, necessitating this integration. If such integration is not available (e.g. the aircraft model isn't aware of X-RAAS), X-RAAS implements a fallback mechanism where the visual alerts are displayed using an on-screen overlay.
 
 If you choose to provide integration of X-RAAS's visual alerts into your virtual cockpit logic, you will want to do two things:
@@ -25,11 +23,9 @@ If you choose to provide integration of X-RAAS's visual alerts into your virtual
 2. Receive the alert text to be rendered onto the ND.
 
 ### 2.1 Disabling the fallback overlay GUI
-
 For this purpose, all you need to do is write a '1' (or any non-zero integer value) to the `xraas/ND_alert_overlay_disabled` integer dataref. Doing so disables any new messages from being displayed. Please note that this dataref gets reset back to '0' after each aircraft unload (i.e. in response to `XPLM_MSG_PLANE_UNLOADED` when `param == 0`). This is to allow for switching between aircraft which do and do not want the overlay enabled. You should set it to '1' in your aircraft avionics loading completion handler. Afterwards, X-RAAS shouldn't touch it until your aircraft is unloaded again.
 
 ### 2.2 Receiving the alert text to be displayed
-
 X-RAAS encodes the string it wants to display into the `xraas/ND_alert` integer dataref using a somewhat non-trivial format (detailed in appendix [A. Visual alert encoding rules](#a-visual-alert-encoding-rules)). However, to facilitate ease of integration, X-RAAS includes sample code in the `Documentation/api` folder that helps you with this task. The code is licensed under the MIT license, giving you maximum freedom in its use, so you needn't worry about tainting your project with copyleft-licensed code. The `api` folder contains implementations in three languages: C, Lua and Python. If necessary, implementations in other languages can be provided on request.
 
 The entire API simply consists of one function, `XRAAS_ND_msg_decode`. You pass it the value of the `xraas/ND_alert` dataref and it returns a string-based representation of the encoded message, as well as the color code that is to be applied to the message. For an example of how to use this function, see the included `test_sample` programs in the respective language subfolders. Alternatively, you can also see how X-RAAS uses it to render its own fallback overlay in the `render_alert_texture` function in `src/nd_alert.c` in the X-RAAS source code.
@@ -37,7 +33,6 @@ The entire API simply consists of one function, `XRAAS_ND_msg_decode`. You pass 
 When the ND alert is to be removed from the display, X-RAAS sets `xraas/ND_alert` back to '0'.
 
 ## 3. GPWS integration
-
 In the real avionics suite, RAAS is a software function of the EGPWS computer. As such, the EGPWS can do things such as override or disable certain or all RAAS annunciations. For X-RAAS, this facility is available through the following set of datarefs (all datarefs in this table are integer datarefs):
 
 | **Name** | **Description** |
@@ -54,7 +49,6 @@ In the real avionics suite, RAAS is a software function of the EGPWS computer. A
 All these datarefs are automatically reset by X-RAAS back to '0' after an X-RAAS reset (caused by either repositioning the aircraft or cycling the avionics electrical power), so be sure to set them periodically if the condition pertaining to a dataref persists.
 
 ## 4. Approach speed monitor
-
 During approach, X-RAAS can monitor the aircraft's speed in relation to its position from the runway threshold and check if the aircraft is exceeding the pre-determined approach speed set in the FMS at stabilized approach check gates. To set this approach speed, use the following integer datarefs:
 
 | **Name** | **Description** |
@@ -67,7 +61,6 @@ During approach, X-RAAS can monitor the aircraft's speed in relation to its posi
 If both `Vapp` and `Vref` are set to '1', `Vapp` will be used by the approach speed monitor.
 
 ## 5. Exact flaps setting checks
-
 X-RAAS checks flaps settings in two monitors:
 
 - The on-runway lineup monitor: designed to check that the appropriate takeoff flaps setting has been made prior to lining up on the runway. This is to help avoiding triggering the takeoff configuration warning if the pilots forgot to set the appropriate takeoff flaps setting and initiate takeoff.
@@ -85,7 +78,6 @@ The default behavior is to use an upper and lower flaps setting gate for the tak
 | `xraas/override/landing_flaps_max_act` | Provided `landing_flaps` is set to '1', X-RAAS reads the value of this dataref to determine the maximum valid `flaprqst` value that must be set during approach to a runway. If the actual value of the `flaprqst` dataref is greater than this value, X-RAAS will issue appropriate advisories during approach. |
 
 ## 6. Embedding X-RAAS into your aircraft
-
 While X-RAAS can operate as a stand-alone plugin in the global X-Plane `Resources/plugin` folder, embedding X-RAAS into an aircraft model is a great way to make sure that the RAAS functionality is always available in a particular aircraft model, no matter the global environment. To build an embeddable version of X-RAAS, run the following command in the top level of the X-RAAS source tree:
 
 ```text
@@ -113,13 +105,11 @@ In terms of interface code, nothing changes between the stand-alone and embedded
 ## 7. About the X-RAAS project
 
 ### 7.1 Author
-
 X-RAAS was written by Sašo Kiselkov. You can contact the author at:
 
 [skiselkov@gmail.com](mailto:skiselkov@gmail.com)
 
 ### 7.2 License
-
 X-RAAS is open-source software distributed under the terms of the **Common Distribution and Development License**. A copy of the license text is included in the software package in the `COPYING` file. The quick'n'dirty of the terms of this license:
 
 1. You can copy, modify, run and use X-RAAS in any way you want.
@@ -133,7 +123,6 @@ For the full list of terms, refer to the `COPYING` file. An exception to this li
 ## Appendix A: Visual alert encoding rules
 
 ### A.1 Format definition
-
 This section describes how X-RAAS encodes visual alert messages into the `xraas/ND_alert` dataref. It is mentioned here for completeness and you are not required to understand the encoding rules unless you plan on implementing your own decoder.
 
 The message is encoded as a binary integer in native byte order. This is broken down into multiple bitfields:
