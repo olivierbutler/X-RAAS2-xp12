@@ -34,6 +34,10 @@ void manual_window_fini(void);
 
 #ifdef __cplusplus
 }
+
+class ImgWindowPrefs;
+ImgWindowPrefs &xraas_ui_prefs(void);
+void xraas_ui_prefs_save_if_dirty(void);
 #endif
 
 #endif /* _XRAAS_MANUAL_WINDOW_H_ */

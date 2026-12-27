@@ -16,12 +16,24 @@
 
 #include "manual_window.h"
 #include "xp_img_window.h"
+#include "xraas2.h"
 #include "contrib/ImgDocWindow.h"
+#include "contrib/ImgWindowPrefs.h"
 
 #include <memory>
 #include <string>
 
 namespace {
+
+std::unique_ptr<ImgWindowPrefs> g_ui_prefs;
+
+std::string build_ui_prefs_path()
+{
+	if (xraas_prefsdir != nullptr && xraas_prefsdir[0] != '\0') {
+		return std::string(xraas_prefsdir) + DIRSEP_S "X-RAAS-ui.prf";
+	}
+	return "Output/preferences/X-RAAS-ui.prf";
+}
 
 XPLMMenuID g_docs_menu = nullptr;
 int g_user_manual_item = -1;
@@ -94,6 +106,7 @@ protected:
 		if (mMenuItemPtr != nullptr) {
 			sync_menu_check(*mMenuItemPtr, false);
 		}
+		xraas_ui_prefs_save_if_dirty();
 	}
 
 private:
@@ -115,6 +128,7 @@ XRaasDocWindow *ensure_user_manual()
 		    "Documentation/X-RAAS2_User_Manual.md",
 		    "Documentation/X-RAAS2_User_Manual.pdf",
 		    &g_user_manual_item);
+		xraas_ui_prefs().Bind("user_manual", *g_user_manual_win);
 	}
 	return g_user_manual_win.get();
 }
@@ -130,11 +144,28 @@ XRaasDocWindow *ensure_avionics_guide()
 		    "Documentation/AvionicsIntegrationGuide.md",
 		    "Documentation/AvionicsIntegrationGuide.pdf",
 		    &g_avionics_guide_item);
+		xraas_ui_prefs().Bind("avionics_guide", *g_avionics_guide_win);
 	}
 	return g_avionics_guide_win.get();
 }
 
 } // namespace
+
+ImgWindowPrefs &xraas_ui_prefs(void)
+{
+	if (!g_ui_prefs) {
+		g_ui_prefs = std::make_unique<ImgWindowPrefs>(
+		    build_ui_prefs_path(), true);
+	}
+	return *g_ui_prefs;
+}
+
+void xraas_ui_prefs_save_if_dirty(void)
+{
+	if (g_ui_prefs) {
+		g_ui_prefs->SaveIfDirty();
+	}
+}
 
 extern "C" {
 
@@ -157,6 +188,7 @@ void manual_window_toggle_user_manual(void)
 	if (g_user_manual_win && g_user_manual_win->GetVisible()) {
 		g_user_manual_win->SetVisible(false);
 		sync_menu_check(g_user_manual_item, false);
+		xraas_ui_prefs_save_if_dirty();
 		return;
 	}
 	manual_window_open_user_manual(nullptr);
@@ -181,6 +213,7 @@ void manual_window_toggle_avionics_guide(void)
 	if (g_avionics_guide_win && g_avionics_guide_win->GetVisible()) {
 		g_avionics_guide_win->SetVisible(false);
 		sync_menu_check(g_avionics_guide_item, false);
+		xraas_ui_prefs_save_if_dirty();
 		return;
 	}
 	manual_window_open_avionics_guide(nullptr);
@@ -203,8 +236,10 @@ void manual_window_fini(void)
 	g_docs_menu = nullptr;
 	g_user_manual_item = -1;
 	g_avionics_guide_item = -1;
+	xraas_ui_prefs_save_if_dirty();
 	g_user_manual_win.reset();
 	g_avionics_guide_win.reset();
+	g_ui_prefs.reset();
 }
 
 } // extern "C"

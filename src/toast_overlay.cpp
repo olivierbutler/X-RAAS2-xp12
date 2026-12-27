@@ -15,8 +15,10 @@
  */
 
 #include "toast_overlay.h"
+#include "manual_window.h"
 #include "xp_img_window.h"
 #include "contrib/ImgToastWindow.h"
+#include "contrib/ImgWindowPrefs.h"
 
 #include <memory>
 #include <string>
@@ -53,6 +55,9 @@ ImgToastWindow *EnsureToastWindow()
 		cfg.show_progress_bar = true;
 		cfg.show_dismiss_button = true;
 		cfg.allow_body_consume = true;
+
+		// Persist user-dragged 2D toast placement across X-Plane sessions.
+		xraas_ui_prefs().Bind("toast_alerts", *gToastWindow);
 	}
 	return gToastWindow.get();
 }
@@ -122,6 +127,7 @@ void toast_overlay_clear(void)
 
 void toast_overlay_fini(void)
 {
+	xraas_ui_prefs_save_if_dirty();
 	if (gToastWindow) {
 		gToastWindow->DismissAll();
 		gToastWindow.reset();
