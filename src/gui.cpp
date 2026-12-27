@@ -1426,10 +1426,7 @@ void SettingsWindow::buildPreferencesContent()
                     ImVec2(0.0f, 0.0f),
                     "Open the searchable in-sim X-RAAS User Manual directly at **Chapter 5: Configuration**."))
             {
-                // Defer window creation/focus out of DrawWindowCB onto the next flight loop
-                // so creating ImgDocWindow's ImGuiContext never clobbers SettingsWindow's frame.
-                manual_window_request_user_manual_anchor("#5-configuration");
-                DeferCommand(toggle_user_manual_cmd);
+                DeferAction([]() { manual_window_open_user_manual("#5-configuration"); });
                 mCfgHelpOpen = false;
             }
             ImGui::EndInfoBox();
@@ -1691,7 +1688,7 @@ static int doc_command_cb(XPLMCommandRef cmd, XPLMCommandPhase phase,
     if (phase == xplm_CommandBegin)
     {
         if (cmd == toggle_user_manual_cmd)
-            manual_window_handle_user_manual_cmd();
+            manual_window_toggle_user_manual();
         else if (cmd == toggle_avionics_guide_cmd)
             manual_window_toggle_avionics_guide();
     }

@@ -37,7 +37,6 @@ ImgToastWindow *EnsureToastWindow()
 		return nullptr;
 	}
 	if (!gToastWindow) {
-		ImGuiContext *prevCtx = ImGui::GetCurrentContext();
 		gToastWindow = std::make_unique<ImgToastWindow>(
 		    "X-RAAS2 Alerts", WindowAnchor::TopCenter());
 		gToastWindow->SetScreenAnchor(WindowAnchor::TopCenter(), 20, 14);
@@ -59,7 +58,6 @@ ImgToastWindow *EnsureToastWindow()
 
 		// Persist user-dragged 2D toast placement across X-Plane sessions.
 		xraas_ui_prefs().Bind("toast_alerts", *gToastWindow);
-		ImGui::SetCurrentContext(prevCtx);
 	}
 	return gToastWindow.get();
 }

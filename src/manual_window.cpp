@@ -116,8 +116,6 @@ private:
 
 std::unique_ptr<XRaasDocWindow> g_user_manual_win;
 std::unique_ptr<XRaasDocWindow> g_avionics_guide_win;
-std::string g_pending_user_manual_anchor;
-bool g_has_pending_user_manual_open = false;
 
 XRaasDocWindow *ensure_user_manual()
 {
@@ -125,14 +123,12 @@ XRaasDocWindow *ensure_user_manual()
 		if (!XPImgWindowInit()) {
 			return nullptr;
 		}
-		ImGuiContext *prevCtx = ImGui::GetCurrentContext();
 		g_user_manual_win = std::make_unique<XRaasDocWindow>(
 		    "X-RAAS 2.8 User Manual",
 		    "Documentation/X-RAAS2_User_Manual.md",
 		    "Documentation/X-RAAS2_User_Manual.pdf",
 		    &g_user_manual_item);
 		xraas_ui_prefs().Bind("user_manual", *g_user_manual_win);
-		ImGui::SetCurrentContext(prevCtx);
 	}
 	return g_user_manual_win.get();
 }
@@ -143,14 +139,12 @@ XRaasDocWindow *ensure_avionics_guide()
 		if (!XPImgWindowInit()) {
 			return nullptr;
 		}
-		ImGuiContext *prevCtx = ImGui::GetCurrentContext();
 		g_avionics_guide_win = std::make_unique<XRaasDocWindow>(
 		    "X-RAAS 2 Avionics Integration Guide",
 		    "Documentation/AvionicsIntegrationGuide.md",
 		    "Documentation/AvionicsIntegrationGuide.pdf",
 		    &g_avionics_guide_item);
 		xraas_ui_prefs().Bind("avionics_guide", *g_avionics_guide_win);
-		ImGui::SetCurrentContext(prevCtx);
 	}
 	return g_avionics_guide_win.get();
 }
@@ -187,24 +181,6 @@ void manual_window_open_user_manual(const char *anchor)
 		win->JumpToAnchor(anchor);
 	}
 	sync_menu_check(g_user_manual_item, true);
-}
-
-void manual_window_request_user_manual_anchor(const char *anchor)
-{
-	g_pending_user_manual_anchor = (anchor != nullptr) ? anchor : "";
-	g_has_pending_user_manual_open = true;
-}
-
-void manual_window_handle_user_manual_cmd(void)
-{
-	if (g_has_pending_user_manual_open) {
-		const std::string anchor = g_pending_user_manual_anchor;
-		g_pending_user_manual_anchor.clear();
-		g_has_pending_user_manual_open = false;
-		manual_window_open_user_manual(anchor.empty() ? nullptr : anchor.c_str());
-		return;
-	}
-	manual_window_toggle_user_manual();
 }
 
 void manual_window_toggle_user_manual(void)
