@@ -395,7 +395,7 @@ To invoke the graphical configuration interface, choose "Plugins" -> "X-RAAS" ->
 
 When open, the window will reflect the state of the current configuration of X-RAAS. You can make changes to the configuration and save it, or reset it to a default state. The following table explains what every control in the configuration window does:
 
-<!-- table-preset: cols=40,470,68,210 -->
+<!-- table-preset: cols=40,430,68,250 -->
 | **#** | **Description** | **Default** | **Config Param** |
 | :--- | :--- | :--- | :--- |
 | **[1]** | The master ON/OFF switch.<br/> **ON:** X-RAAS starts up if the current aircraft is compatible.<br/> **OFF:** X-RAAS startup is completely inhibited. | **ON** | `enabled` |

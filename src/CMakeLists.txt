@@ -227,7 +227,7 @@ if(XRAAS_EMBED)
 endif()
 
 if(APPLE)
-	target_compile_definitions(xraas2 PRIVATE APL=1 IBM=0 LIN=0 TARGET_OS_MAC=1 LACF_GLEW_USE_NATIVE_TLS=0)
+	target_compile_definitions(xraas2 PRIVATE APL=1 IBM=0 LIN=0 TARGET_OS_MAC=1 LACF_GLEW_USE_NATIVE_TLS=0 IMGUI_ENABLE_OSX_DEFAULT_CLIPBOARD_FUNCTIONS)
 elseif(WIN32)
 	target_compile_definitions(xraas2 PRIVATE APL=0 IBM=1 LIN=0 _WIN32_WINNT=0x0600)
 else()
