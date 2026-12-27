@@ -882,45 +882,65 @@ void SettingsWindow::buildPreferencesContent()
                 CHECK_BOX_INLINE(voice_female, "Voice gender female", voice_female_tooltip);
                 CHECK_BOX_INLINE(speak_units, "Speak units", speak_units_tooltip);
                 {
-                    bool _val = (config.say_deep_landing != B_FALSE);
-                    const float rowY = ImGui::GetCursorPosY();
-                    if (ImGui::MouseWheelCheckbox("##say_deep_landing", &_val))
-                        config.say_deep_landing = _val ? B_TRUE : B_FALSE;
-                    Tooltip(say_deep_landing_tooltip);
-                    ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-                    ImGui::BeginGroup();
-                    // Align "Say:" baseline cleanly with the <big> cockpit badge
-                    ImGui::SetCursorPosY(rowY + std::round(1.5f * zoom));
-                    ImGui::TextUnformatted("Say:");
-                    ImGui::SameLine(0.0f, std::round(5.0f * zoom));
-                    ImGui::SetCursorPosY(rowY);
-                    ImGui::Markdown::Text("<big><badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge></big>");
-                    ImGui::EndGroup();
+                    ImGui::TextUnformatted("Long landing callout:");
                     ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
-                    if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
-                    {
-                        config.say_deep_landing = !config.say_deep_landing;
-                    }
                     Tooltip(say_deep_landing_tooltip);
-                    ImGui::SameLine(0.0f, std::round(6.0f * zoom));
-                    ImGui::SetCursorPosY(rowY);
-                    ImGui::BeginDisabled(!xraas_inited);
-                    const float spkSz = ImGui::GetFrameHeight();
-                    if (ImGui::ButtonLink(ICON_FA_VOLUME_UP "##preview_deep_landing", ImVec2(spkSz + 4.0f, spkSz)))
-                    {
-                        snd_sys_preview_msg(
-                            config.say_deep_landing ? DEEP_LAND_MSG : LONG_LAND_MSG,
-                            config.voice_volume);
-                    }
-                    ImGui::EndDisabled();
-                    const bool spkHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-                    ImGui::TimedTooltip::TextMDProxy(
-                        ImGui::GetID("##preview_deep_landing_tip"), spkHov, "%s",
-                        xraas_inited
-                            ? (config.say_deep_landing
-                                   ? "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> callout."
-                                   : "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> callout.")
-                            : "### Audio Preview\n_Load a compatible aircraft with X-RAAS active to preview spoken callouts._");
+
+                    auto drawCalloutOption = [&](const char *radioId,
+                                                 const char *badgeMd,
+                                                 bool isSelected,
+                                                 bool_t targetVal,
+                                                 const char *spkId,
+                                                 unsigned int tipSalt,
+                                                 msg_type_t previewMsg,
+                                                 const char *spkTip) {
+                        ImGui::Indent(std::round(12.0f * zoom));
+                        const float rowY = ImGui::GetCursorPosY();
+                        if (ImGui::RadioButtonLink(radioId, isSelected))
+                            config.say_deep_landing = targetVal;
+                        Tooltip(say_deep_landing_tooltip);
+                        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
+                        ImGui::SetCursorPosY(rowY + std::round(1.0f * zoom));
+                        ImGui::Markdown::Text(badgeMd);
+                        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+                        if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
+                            config.say_deep_landing = targetVal;
+                        Tooltip(say_deep_landing_tooltip);
+                        ImGui::SameLine(0.0f, std::round(6.0f * zoom));
+                        ImGui::SetCursorPosY(rowY);
+                        ImGui::BeginDisabled(!xraas_inited);
+                        const float spkSz = ImGui::GetFrameHeight();
+                        if (ImGui::ButtonLink(spkId, ImVec2(spkSz + 4.0f, spkSz)))
+                            snd_sys_preview_msg(previewMsg, config.voice_volume);
+                        ImGui::EndDisabled();
+                        const bool spkHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+                        ImGui::TimedTooltip::TextMDProxy(
+                            ImGui::GetID(spkId) ^ tipSalt, spkHov, "%s",
+                            xraas_inited
+                                ? spkTip
+                                : "### Audio Preview\n_Load a compatible aircraft with X-RAAS active to preview spoken callouts._");
+                        ImGui::Unindent(std::round(12.0f * zoom));
+                    };
+
+                    drawCalloutOption(
+                        "##callout_long_landing",
+                        "<badge=#1a2a44 fg=#ffb347>LONG LANDING</badge>",
+                        config.say_deep_landing == B_FALSE,
+                        B_FALSE,
+                        ICON_FA_VOLUME_UP "##preview_long_landing",
+                        0x1111u,
+                        LONG_LAND_MSG,
+                        "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> callout.");
+
+                    drawCalloutOption(
+                        "##callout_deep_landing",
+                        "<badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>",
+                        config.say_deep_landing != B_FALSE,
+                        B_TRUE,
+                        ICON_FA_VOLUME_UP "##preview_deep_landing",
+                        0x2222u,
+                        DEEP_LAND_MSG,
+                        "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> callout.");
                 }
 #if LIN
                 ImGui::BeginDisabled();
@@ -1406,7 +1426,10 @@ void SettingsWindow::buildPreferencesContent()
                     ImVec2(0.0f, 0.0f),
                     "Open the searchable in-sim X-RAAS User Manual directly at **Chapter 5: Configuration**."))
             {
-                manual_window_open_user_manual("#5-configuration");
+                // Defer window creation/focus out of DrawWindowCB onto the next flight loop
+                // so creating ImgDocWindow's ImGuiContext never clobbers SettingsWindow's frame.
+                manual_window_request_user_manual_anchor("#5-configuration");
+                DeferCommand(toggle_user_manual_cmd);
                 mCfgHelpOpen = false;
             }
             ImGui::EndInfoBox();
@@ -1668,7 +1691,7 @@ static int doc_command_cb(XPLMCommandRef cmd, XPLMCommandPhase phase,
     if (phase == xplm_CommandBegin)
     {
         if (cmd == toggle_user_manual_cmd)
-            manual_window_toggle_user_manual();
+            manual_window_handle_user_manual_cmd();
         else if (cmd == toggle_avionics_guide_cmd)
             manual_window_toggle_avionics_guide();
     }

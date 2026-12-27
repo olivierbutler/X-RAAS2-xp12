@@ -26,6 +26,8 @@ extern "C" {
 
 void manual_window_toggle_user_manual(void);
 void manual_window_open_user_manual(const char *anchor);
+void manual_window_request_user_manual_anchor(const char *anchor);
+void manual_window_handle_user_manual_cmd(void);
 void manual_window_toggle_avionics_guide(void);
 void manual_window_open_avionics_guide(const char *anchor);
 void manual_window_set_menu_items(XPLMMenuID menu, int user_manual_item,
