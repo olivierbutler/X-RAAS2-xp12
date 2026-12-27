@@ -260,9 +260,13 @@ static const char *openal_shared_tooltip =
         "Create a dedicated OpenAL context for X-RAAS.");
 
 static const char *voice_female_tooltip =
-    TIP_ONOFF("Annunciation Voice Gender",
-        "Use the **female** recorded voice set.",
-        "Use the **male** recorded voice set.");
+    "### Annunciation Voice Gender\n"
+    "<!-- table: borderless noheader cols=58,302 -->\n"
+    "| Voice | Meaning |\n"
+    "|---|---|\n"
+    "| <badge=#3a4756>Male</badge> | Use the **male** recorded voice set. |\n"
+    "| <badge=#3a4756>Female</badge> | Use the **female** recorded voice set. |\n\n"
+    "<small>_Click or use the mouse wheel to switch. Ignored when **Use Text-To-Speech** is enabled._</small>";
 
 #if	ACF_TYPE == NO_ACF_TYPE
 static const char *min_engines_tooltip =
@@ -394,10 +398,13 @@ static const char *nd_alert_overlay_font_size_tooltip =
     "Pixel size of the font rendered on the ND alert overlay.";
 
 static const char *say_deep_landing_tooltip =
-    TIP_ONOFF("Long Landing Phraseology",
-        "Announce <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>.",
-        "Announce <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge>.")
-    "\n\n_Note: this only changes the spoken phrase; use the Monitor Settings tab to enable or disable the monitor._"
+    "### Long vs. Deep Landing Phraseology\n"
+    "<!-- table: borderless noheader cols=104,256 -->\n"
+    "| Phrase | Meaning |\n"
+    "|---|---|\n"
+    "| <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> | Announce late touchdowns as **LONG LANDING**. |\n"
+    "| <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> | Announce late touchdowns as **DEEP LANDING**. |\n\n"
+    "_Note: this only changes the spoken phrase; use the Monitor Settings tab to enable or disable the monitor._"
     MAN_REF("4.16");
 
 #ifndef	XRAAS_IS_EMBEDDED

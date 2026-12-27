@@ -395,9 +395,8 @@ To invoke the graphical configuration interface, choose "Plugins" -> "X-RAAS" ->
 
 When open, the window will reflect the state of the current configuration of X-RAAS. You can make changes to the configuration and save it, or reset it to a default state. The following table explains what every control in the configuration window does:
 
-**[]**[1]#1
-
-| **#** | **Description** | **Default** | 1/p4cm/**Equivalent text config param** |
+<!-- table-preset: cols=40,470,68,210 -->
+| **#** | **Description** | **Default** | **Config Param** |
 | :--- | :--- | :--- | :--- |
 | **[1]** | The master ON/OFF switch.<br/> **ON:** X-RAAS starts up if the current aircraft is compatible.<br/> **OFF:** X-RAAS startup is completely inhibited. | **ON** | `enabled` |
 | **[2]** | Switches the unit of measure for distances used.<br/> **ON:** use feet as the unit of measure in annunciations.<br/> **OFF:** use meters as the unit of measure in annunciations.<br/> This setting doesn't affect the units used in the configuration interface. The configuration interface always requires lengths and distances to be specified in meters. | **ON** | `use_imperial` |
@@ -407,7 +406,7 @@ When open, the window will reflect the state of the current configuration of X-R
 | **[6]** | If a late touchdown on landing is detected, this setting controls what nomenclature is used to annunciate this fact:<br/> **ON:** annunciate late touchdown as 'DEEP LANDING'.<br/> **OFF:** annunciate late touchdown as 'LONG LANDING'.<br/> This setting does not control whether the long landing monitor is enabled. Refer to section [4.16 Long landing/Deep landing](#416-long-landingdeep-landing) for more information. | **OFF** | `say_deep_landing` |
 | **[7]** | Controls whether X-RAAS startup is allowed if the current aircraft is detected to be a helicopter.<br/> **ON:** permit startup if the current aircraft is a helicopter.<br/> **OFF:** inhibit startup if the current aircraft is a helicopter.<br/> This setting doesn't affect other compatibility checks, such as the minimum number of engines allowed or the minimum MTOW limit. Refer to section [3.1 Aircraft type requirements](#31-aircraft-type-requirements) for more information.<br/> NOTE: this option is omitted when X-RAAS is distributed as part of an aircraft package. | **OFF** | `allow_helos` |
 | **[8]** | On startup, X-RAAS displays a message at the bottom of the screen for 4 seconds to indicate that it is operating correctly and what units of measure are used for distance callouts, e.g: <br/>- "Runway Awareness OK, Feet."<br/>- "Runway Awareness OK, Meters."<br/> **ON:** display of the startup message is enabled.<br/> **OFF:** display of the startup message is inhibited.<br/> This setting doesn't control startup of X-RAAS itself.<br/> NOTE: this option is omitted when X-RAAS is distributed as part of an aircraft package. | **ON** | `startup_notify` |
-| **[9]** | When the currently loaded aircraft doesn't meet the minimum requirements for X-RAAS to activate, X-RAAS displays a short message at the bottom of the screen to point out that it is auto-inhibited. This option controls whether this auto-inhibition message isdisplayed.<br/> **ON:** the display of the auto-inhibition message is enabled.<br/> **OFF:** the display of the auto-inhibition message is disabled.<br/> NOTE: this option is omitted when X-RAAS is distributed as part of an aircraft package. | **ON** | `auto_disable_notify` |
+| **[9]** | When the currently loaded aircraft doesn't meet the minimum requirements for X-RAAS to activate, X-RAAS displays a short message at the bottom of the screen to point out that it is auto-inhibited. This option controls whether this auto-inhibition message is displayed.<br/> **ON:** the display of the auto-inhibition message is enabled.<br/> **OFF:** the display of the auto-inhibition message is disabled.<br/> NOTE: this option is omitted when X-RAAS is distributed as part of an aircraft package. | **ON** | `auto_disable_notify` |
 | **[10]** | **ON:** while the simulator view is external, audible playback and display of visual overlay annunciations is inhibited.<br/> **OFF:** while the simulator view is external, audible playback and display of visual overlay annunciations is permitted. | **ON** | `disable_ext_view` |
 | **[11]** | Controls whether the issuing of visual annunciations is enabled, irrespective of whether on the fallback screen overlay or on the aircraft's ND.<br/> **ON:** permit issuing visual alerts on the ND or the screen overlay.<br/> **OFF:** inhibit issuing visual alerts on the ND and the screen overlay.<br/> Refer to section [3.2.2 Visual annunciations](#322-visual-annunciations) for more information. | **ON** | `nd_alerts_enabled` |
 | **[12]** | Controls whether visual annunciations are allowed to be displayed using the fallback screen overlay.<br/> **ON:** permit display of visual alerts using the screen overlay.<br/> **OFF:** inhibit display of visual alerts using the on-screen overlay.<br/> This doesn't inhibit the issuing of visual alerts, only their display on the overlay. If the aircraft model provides display of visual alerts in the virtual cockpit, those will be displayed even if this setting is set to OFF. Refer to section [3.2.2 Visual annunciations](#322-visual-annunciations) for more information. | **ON** | `nd_alert_overlay_enabled` |
@@ -470,8 +469,6 @@ When open, the window will reflect the state of the current configuration of X-R
 | **[69]** | Removes the aircraft-specific configuration (if it exists). See section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading) for more information. | *N/A* | *N/A* |
 | **[70]** | Removes the global configuration (if it exists). See section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading) for more information.<br/> NOTE: this option is omitted when X-RAAS is distributed as part of an aircraft package. | *N/A* | *N/A* |
 
-}
-
 ### 5.2 Text-based configuration
 The text-based configuration file is called `X-RAAS.cfg`. A sample file is provided in the `sample-config` folder in the X-RAAS distribution package. You can open it up in any text editor such as Notepad or TextEdit. Please note, that the file must first be moved to a different folder if you want to use it (see section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading)). The configuration file is simply a set of lines in the following format:
 
@@ -484,16 +481,16 @@ You can set the value of a parameter any number of times in a configuration file
 Anything following a hash sign (#) is considered a comment and ignored by X-RAAS:
 
 ```text
-\# This is a comment. X-RAAS ignores what's on this line.
+# This is a comment. X-RAAS ignores what's on this line.
 <Parameter> = <Value>
 ```
 
 ### 5.3 Configuration storage and loading
-X-RAAS supports three kinds of saved configurations, depending on the configuration file name found in the X-plane preferences folder. The files are loaded in the following order (the 1st file founded is used):
+X-RAAS supports three kinds of saved configurations, depending on the configuration file name found in the X-Plane preferences folder. The files are loaded in the following order (the 1st file found is used):
 
-- **Airline configuration:** This configuration is stored in the global X-Plane configuration folder in the file X-RAAS_AIRCRAFT-FOLDERNAME_LIVERY-FOLDERNAME.cfg<br/> (i.e. "`Output/preferences/X-RAAS_ToLiss_A32N_AIR_France_F-GNEO.cfg`").<br/>\
-- **Aircraft configuration:** This configuration is stored in the global X-Plane configuration folder in the file X-RAAS_AIRCRAFT-FOLDERNAME.cfg<br/> (i.e. "`Output/preferences/X-RAAS_ToLiss_A32N.cfg`").<br/>\
-- **Global configuration:** This configuration is stored in the global X-Plane configuration folder (i.e. "`Output/preferences/X-RAAS.cfg`").<br/>\
+- **Airline configuration:** This configuration is stored in the global X-Plane configuration folder in the file `X-RAAS_AIRCRAFT-FOLDERNAME_LIVERY-FOLDERNAME.cfg`<br/> (e.g. `Output/preferences/X-RAAS_ToLiss_A32N_AIR_France_F-GNEO.cfg`).
+- **Aircraft configuration:** This configuration is stored in the global X-Plane configuration folder in the file `X-RAAS_AIRCRAFT-FOLDERNAME.cfg`<br/> (e.g. `Output/preferences/X-RAAS_ToLiss_A32N.cfg`).
+- **Global configuration:** This configuration is stored in the global X-Plane configuration folder (e.g. `Output/preferences/X-RAAS.cfg`).
 
 If no custom configuration was found, X-RAAS reverts to its hard-coded default settings. You may choose to manually edit the configuration file. If a specific configuration rule is not present in the file, a lower-priority configuration file may override it. Therefore it is possible to hand-edit only specific configuration rules in the higher priority configuration files and leave other options for lower-priority configuration files.
 
@@ -520,23 +517,24 @@ In case your aircraft model is having integration problems with X-RAAS, it is po
 ## 7. Feature compatibility
 The following table lists aircraft-specific feature compatibility. Features and monitors not listed in the table's columns are supported on all aircraft.
 
+<!-- table-preset: cols=290,96,62,68,62,96 -->
 | **Aircraft Model Name** | **GTO** | **GFO** | **VAND** | **VAO** | **EASM** |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| Laminar Reserach Boeing 747-400<br/> (X-Plane 10 & X-Plane 11) | x | x | ✓ | ✓ | x |
-| Laminar Reserach MD-82 | x | x | ✓ | ✓ | x |
-| Laminar Reserach Boeing 737-800 | x | x | ✓ | ✓ | x |
-| FlightFactor Airbus A320 | ✓ | ✓ | x | ✓ | ✓ |
-| FlightFactor 757 v1 | ✓ | ✓ | x | ✓ | x |
-| FlightFactor 757 v2 | ✓ | ✓ | ✓ | ✓ | x |
-| FlightFactor 767-300ER | ✓ | ✓ | ✓ | ✓ | x |
+| Laminar Research Boeing 747-400<br/> (X-Plane 10 & X-Plane 11) | ✗ | ✗ | ✓ | ✓ | ✗ |
+| Laminar Research MD-82 | ✗ | ✗ | ✓ | ✓ | ✗ |
+| Laminar Research Boeing 737-800 | ✗ | ✗ | ✓ | ✓ | ✗ |
+| FlightFactor Airbus A320 | ✓ | ✓ | ✗ | ✓ | ✓ |
+| FlightFactor 757 v1 | ✓ | ✓ | ✗ | ✓ | ✗ |
+| FlightFactor 757 v2 | ✓ | ✓ | ✓ | ✓ | ✗ |
+| FlightFactor 767-300ER | ✓ | ✓ | ✓ | ✓ | ✗ |
 | FlightFactor 777 | ✓ (GEAR) | ✓ | ✓ | ✓ | ✓ (REF) |
-| IXEG 737-300 | ✓ (GEAR) | ✓ | ✓ | x | x |
-| FlyJSim 732 Twinjet | ✓ (FLAP) | ✓ | x | x | x |
-| Carenado Beechcraft 1900D v1 | x | x | ✓ | ✓ | x |
-| JRollon BAe Jetstream 32 | x | x | ✓ | ✓ | x |
-| JARDesign Airbus A320 Neo | ✓ | ✓ | x | ✓ | ✓ |
-| JARDesign Airbus A330-243 | ✓ | ✓ | x | ✓ | ✓ |
-| *Other aircraft* | x | x | x | ✓ | x |
+| IXEG 737-300 | ✓ (GEAR) | ✓ | ✓ | ✗ | ✗ |
+| FlyJSim 732 Twinjet | ✓ (FLAP) | ✓ | ✗ | ✗ | ✗ |
+| Carenado Beechcraft 1900D v1 | ✗ | ✗ | ✓ | ✓ | ✗ |
+| JRollon BAe Jetstream 32 | ✗ | ✗ | ✓ | ✓ | ✗ |
+| JARDesign Airbus A320 Neo | ✓ | ✓ | ✗ | ✓ | ✓ |
+| JARDesign Airbus A330-243 | ✓ | ✓ | ✗ | ✓ | ✓ |
+| *Other aircraft* | ✗ | ✗ | ✗ | ✓ | ✗ |
 
 **Legend:**
 

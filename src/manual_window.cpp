@@ -51,9 +51,10 @@ class XRaasDocWindow final : public ImgDocWindow {
 public:
 	XRaasDocWindow(const std::string &title, const std::string &mdRelPath,
 	    const std::string &pdfRelPath, int *menuItemPtr)
-	    : ImgDocWindow(title, 780, 680)
+	    : ImgDocWindow(title, 880, 700)
 	    , mMenuItemPtr(menuItemPtr)
 	{
+		SetWindowResizingLimits(640, 480, 2400, 1800);
 		SetFallbackMarkdown(
 		    "# " + title + "\n\n"
 		    "> [!WARNING]\n"

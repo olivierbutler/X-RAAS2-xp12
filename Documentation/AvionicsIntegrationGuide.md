@@ -35,6 +35,7 @@ When the ND alert is to be removed from the display, X-RAAS sets `xraas/ND_alert
 ## 3. GPWS integration
 In the real avionics suite, RAAS is a software function of the EGPWS computer. As such, the EGPWS can do things such as override or disable certain or all RAAS annunciations. For X-RAAS, this facility is available through the following set of datarefs (all datarefs in this table are integer datarefs):
 
+<!-- table-preset: cols=230,520 -->
 | **Name** | **Description** |
 | :--- | :--- |
 | `xraas/override/GPWS_prio` | Setting to 1 or 0 enables or disables the use of the `xraas/override/GPWS_prio_act` dataref. |
@@ -51,6 +52,7 @@ All these datarefs are automatically reset by X-RAAS back to '0' after an X-RAAS
 ## 4. Approach speed monitor
 During approach, X-RAAS can monitor the aircraft's speed in relation to its position from the runway threshold and check if the aircraft is exceeding the pre-determined approach speed set in the FMS at stabilized approach check gates. To set this approach speed, use the following integer datarefs:
 
+<!-- table-preset: cols=230,520 -->
 | **Name** | **Description** |
 | :--- | :--- |
 | `xraas/override/Vapp` | Setting to '1' or '0' enables or disables the use of the `xraas/override/Vapp_act` dataref. |
@@ -66,13 +68,14 @@ X-RAAS checks flaps settings in two monitors:
 - The on-runway lineup monitor: designed to check that the appropriate takeoff flaps setting has been made prior to lining up on the runway. This is to help avoiding triggering the takeoff configuration warning if the pilots forgot to set the appropriate takeoff flaps setting and initiate takeoff.
 - The stabilized approach flaps monitor: designed to verify that the appropriate landing flaps setting is selected at specific altitude gates on approach. This is to help prevent unstabilized approaches.
 
-The default behavior is to use an upper and lower flaps setting gate for the takeoff flaps check and only a lower gate for the landing flaps check. Naturally, these are rather imprecise so as to allow for meaningful defaults, assuming no tuning for a specific aircraft. However, if your aircraft simulates an FMS where the flaps setting can be made explicitly by the pilot1, you can tell X-RAAS *exactly* which flaps setting it should expect to see in either of these cases, using the datarefs in the take below. X-RAAS will then issue caution annunciations if it detects a flaps setting that deviates in any way from the value set in the datarefs.
+The default behavior is to use an upper and lower flaps setting gate for the takeoff flaps check and only a lower gate for the landing flaps check. Naturally, these are rather imprecise so as to allow for meaningful defaults, assuming no tuning for a specific aircraft. However, if your aircraft simulates an FMS where the flaps setting can be made explicitly by the pilot, you can tell X-RAAS *exactly* which flaps setting it should expect to see in either of these cases, using the datarefs in the table below. X-RAAS will then issue caution annunciations if it detects a flaps setting that deviates in any way from the value set in the datarefs.
 
+<!-- table-preset: cols=245,505 -->
 | **Name** | **Description** |
 | :--- | :--- |
 | `xraas/override/takeoff_flaps` | Setting to '1' or '0' enables or disables the use of the `takeoff_flaps_min_act` and `takeoff_flaps_max_act` datarefs. |
-| `xraas/override/takeoff_flaps_min_act` | Provided `takeoff_flaps` is set to '1', X-RAAS reads this dataref to determine the minimum valid setting of the `sim/flightmodel/controls/flaprqst` dataref which must be set prior to lining up on the runway. If the actual value of the `flaprqst` dataref is less than this value, X-RAAS willissue a caution advisory on lining up on a runway for takeoff. |
-| `xraas/override/takeoff_flaps_max_act` | Provided `takeoff_flaps` is set to '1', X-RAAS reads this dataref to determine the maximum valid setting of the `flaprqst` dataref which must be set prior to lining up on the runway. If the actual value of the `flaprqst` dataref is greater than this value, X-RAAS willissue a caution advisory on lining up on a runway for takeoff. |
+| `xraas/override/takeoff_flaps_min_act` | Provided `takeoff_flaps` is set to '1', X-RAAS reads this dataref to determine the minimum valid setting of the `sim/flightmodel/controls/flaprqst` dataref which must be set prior to lining up on the runway. If the actual value of the `flaprqst` dataref is less than this value, X-RAAS will issue a caution advisory on lining up on a runway for takeoff. |
+| `xraas/override/takeoff_flaps_max_act` | Provided `takeoff_flaps` is set to '1', X-RAAS reads this dataref to determine the maximum valid setting of the `flaprqst` dataref which must be set prior to lining up on the runway. If the actual value of the `flaprqst` dataref is greater than this value, X-RAAS will issue a caution advisory on lining up on a runway for takeoff. |
 | `xraas/override/landing_flaps` | Setting to '1' or '0' enables or disables the use of the `landing_flaps_min_act` and `landing_flaps_max_act` datarefs. |
 | `xraas/override/landing_flaps_min_act` | Provided `landing_flaps` is set to '1', X-RAAS reads the value of this dataref to determine the minimum valid `flaprqst` value that must be set during approach to a runway. If the actual value of the `flaprqst` dataref is less than this value, X-RAAS will issue appropriate advisories during approach. |
 | `xraas/override/landing_flaps_max_act` | Provided `landing_flaps` is set to '1', X-RAAS reads the value of this dataref to determine the maximum valid `flaprqst` value that must be set during approach to a runway. If the actual value of the `flaprqst` dataref is greater than this value, X-RAAS will issue appropriate advisories during approach. |
@@ -127,6 +130,7 @@ This section describes how X-RAAS encodes visual alert messages into the `xraas/
 
 The message is encoded as a binary integer in native byte order. This is broken down into multiple bitfields:
 
+<!-- table-preset: cols=85,665 -->
 | **Bits** | **Description** |
 | :--- | :--- |
 | 0 - 5 | **Message type**<br/> Valid values:<br/><br/>**0:** no message present<br/>**1:** 'FLAPS' message<br/>**2:** 'TOO HIGH' message<br/>**3:** 'TOO FAST' message<br/>**4:** 'UNSTABLE' message<br/>**5:** 'TAXIWAY' message<br/>**6:** 'SHORT RUNWAY' message<br/>**7:** 'ALTM SETTING' message<br/>**8:** 'APP' message<br/>**9:** 'ON' message<br/>**10:** 'LONG LANDING' message<br/>**11:** 'DEEP LANDING' message<br/><br/>Message types 8 and 9 ('APP' and 'ON' messages) also fill the bitfields for the runway ID, runway ID suffix and distance available. |
@@ -139,25 +143,26 @@ The message is encoded as a binary integer in native byte order. This is broken 
 
 ### A.2 Sample message encodings
 
+<!-- table-preset: cols=115,390,245 -->
 | **Dataref value** | **Description** | **ND Display** |
 | :--- | :--- | :--- |
-| `0x00000041` | Amber 'FLAPS' message | <br/>> **Visual Advisory (amber caution):** `FLAPS`<br/> |
-| `0x00000042` | Amber 'TOO HIGH' message | <br/>> **Visual Advisory (amber caution):** `TOO HIGH`<br/> |
-| `0x00000043` | Amber 'TOO FAST' message | <br/>> **Visual Advisory (amber caution):** `TOO FAST`<br/> |
-| `0x00000044` | Amber 'UNSTABLE' message | <br/>> **Visual Advisory (amber caution):** `UNSTABLE`<br/> |
-| `0x00000045` | Amber 'TAXIWAY' message | <br/>> **Visual Advisory (amber caution):** `TAXIWAY`<br/> |
-| `0x00000046` | Amber 'SHORT RUNWAY' message | <br/>> **Visual Advisory (amber caution):** `SHORT RUNWAY`<br/> |
-| `0x00000047` | Amber 'ALTM SETTING' message | <br/>> **Visual Advisory (amber caution):** `ALTM SETTING`<br/> |
-| `0x00002308` | Green 'APP' message, runway ID `0x23` (35), runway suffix 0 (`') | <br/>> **Visual Advisory (routine green):** `APP 35`<br/> |
-| `0x00006308` | Green 'APP' message, runway ID `0x23` (35), runway suffix 1 ('R') | <br/>> **Visual Advisory (routine green):** `APP 35R`<br/> |
-| `0x00002508` | Green 'APP' message, runway ID `0x25` (37, 'RWYS') | <br/>> **Visual Advisory (routine green):** `APP RWYS`<br/> |
-| `0x00142348` | Amber 'APP' message, runway ID `0x23` (35), runway suffix 0 (`'), distance available `0x14` (2000 feet/meters) | <br/>> **Visual Advisory (amber caution):** `APP 35 20`<br/> |
-| `0x00086348` | Amber 'APP' message, runway ID `0x23` (35), runway suffix 1 ('R'), distance available `0x08` (800 feet/meters) | <br/>> **Visual Advisory (amber caution):** `APP 35R 08`<br/> |
-| `0x00000049` | Amber 'ON' message, runway ID `0x00` ('TAXIWAY') | <br/>> **Visual Advisory (amber caution):** `ON TAXIWAY`<br/> |
-| `0x00002309` | Green 'ON' message, runway ID `0x23` (35), runway suffix `0` (`') | <br/>> **Visual Advisory (routine green):** `ON 35`<br/> |
-| `0x00006309` | Green 'ON' message, runway ID `0x23` (35), runway suffix `1` ('R') | <br/>> **Visual Advisory (routine green):** `ON 35R`<br/> |
-| `0x00002509` | Green 'ON' message, runway ID `0x25` (37, 'RWYS') | <br/>> **Visual Advisory (routine green):** `ON RWYS`<br/> |
-| `0x0014E349` | Amber 'ON' message, runway ID `0x23` (35), runway suffix `3` ('C'), distance available `0x14` (2000 feet/meters) | <br/>> **Visual Advisory (amber caution):** `ON 35C 20`<br/> |
-| `0x0008A349` | Amber 'ON' message, runway ID `0x23` (35), runway suffix `2` ('L'), distance available `0x08` (800 feet/meters) | <br/>> **Visual Advisory (amber caution):** `ON 35L 08`<br/> |
-| `0x0000004A` | Amber 'LONG LANDING' message | <br/>> **Visual Advisory (amber caution):** `LONG LANDING`<br/> |
-| `0x0000004B` | Amber 'DEEP LANDING' message | <br/>> **Visual Advisory (amber caution):** `DEEP LANDING`<br/> |
+| `0x00000041` | Amber 'FLAPS' message | **Amber caution:** `FLAPS` |
+| `0x00000042` | Amber 'TOO HIGH' message | **Amber caution:** `TOO HIGH` |
+| `0x00000043` | Amber 'TOO FAST' message | **Amber caution:** `TOO FAST` |
+| `0x00000044` | Amber 'UNSTABLE' message | **Amber caution:** `UNSTABLE` |
+| `0x00000045` | Amber 'TAXIWAY' message | **Amber caution:** `TAXIWAY` |
+| `0x00000046` | Amber 'SHORT RUNWAY' message | **Amber caution:** `SHORT RUNWAY` |
+| `0x00000047` | Amber 'ALTM SETTING' message | **Amber caution:** `ALTM SETTING` |
+| `0x00002308` | Green 'APP' message, runway ID `0x23` (35), runway suffix `0` (`''`) | **Routine green:** `APP 35` |
+| `0x00006308` | Green 'APP' message, runway ID `0x23` (35), runway suffix `1` (`'R'`) | **Routine green:** `APP 35R` |
+| `0x00002508` | Green 'APP' message, runway ID `0x25` (37, `'RWYS'`) | **Routine green:** `APP RWYS` |
+| `0x00142348` | Amber 'APP' message, runway ID `0x23` (35), runway suffix `0` (`''`), distance available `0x14` (2000 feet/meters) | **Amber caution:** `APP 35 20` |
+| `0x00086348` | Amber 'APP' message, runway ID `0x23` (35), runway suffix `1` (`'R'`), distance available `0x08` (800 feet/meters) | **Amber caution:** `APP 35R 08` |
+| `0x00000049` | Amber 'ON' message, runway ID `0x00` (`'TAXIWAY'`) | **Amber caution:** `ON TAXIWAY` |
+| `0x00002309` | Green 'ON' message, runway ID `0x23` (35), runway suffix `0` (`''`) | **Routine green:** `ON 35` |
+| `0x00006309` | Green 'ON' message, runway ID `0x23` (35), runway suffix `1` (`'R'`) | **Routine green:** `ON 35R` |
+| `0x00002509` | Green 'ON' message, runway ID `0x25` (37, `'RWYS'`) | **Routine green:** `ON RWYS` |
+| `0x0014E349` | Amber 'ON' message, runway ID `0x23` (35), runway suffix `3` (`'C'`), distance available `0x14` (2000 feet/meters) | **Amber caution:** `ON 35C 20` |
+| `0x0008A349` | Amber 'ON' message, runway ID `0x23` (35), runway suffix `2` (`'L'`), distance available `0x08` (800 feet/meters) | **Amber caution:** `ON 35L 08` |
+| `0x0000004A` | Amber 'LONG LANDING' message | **Amber caution:** `LONG LANDING` |
+| `0x0000004B` | Amber 'DEEP LANDING' message | **Amber caution:** `DEEP LANDING` |

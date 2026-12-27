@@ -879,77 +879,110 @@ void SettingsWindow::buildPreferencesContent()
                 CHECK_BOX_INLINE(enabled, "Enabled", enabled_tooltip);
                 CHECK_BOX_INLINE(use_imperial, "Call out distances in feet", use_imperial_tooltip);
                 CHECK_BOX_INLINE(us_runway_numbers, "US runway numbers", us_runway_numbers_tooltip);
-                CHECK_BOX_INLINE(voice_female, "Voice gender female", voice_female_tooltip);
                 CHECK_BOX_INLINE(speak_units, "Speak units", speak_units_tooltip);
-                {
-                    ImGui::TextUnformatted("Long landing callout:");
-                    ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
-                    Tooltip(say_deep_landing_tooltip);
-
-                    auto drawCalloutOption = [&](const char *radioId,
-                                                 const char *badgeMd,
-                                                 bool isSelected,
-                                                 bool_t targetVal,
-                                                 const char *spkId,
-                                                 unsigned int tipSalt,
-                                                 msg_type_t previewMsg,
-                                                 const char *spkTip) {
-                        ImGui::Indent(std::round(12.0f * zoom));
-                        const float rowY = ImGui::GetCursorPosY();
-                        if (ImGui::RadioButtonLink(radioId, isSelected))
-                            config.say_deep_landing = targetVal;
-                        Tooltip(say_deep_landing_tooltip);
-                        ImGui::SameLine(0.0f, ImGui::GetStyle().ItemInnerSpacing.x);
-                        ImGui::SetCursorPosY(rowY + std::round(1.0f * zoom));
-                        ImGui::Markdown::Text(badgeMd);
-                        ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
-                        if (ImGui::IsItemClicked(ImGuiMouseButton_Left))
-                            config.say_deep_landing = targetVal;
-                        Tooltip(say_deep_landing_tooltip);
-                        ImGui::SameLine(0.0f, std::round(6.0f * zoom));
-                        ImGui::SetCursorPosY(rowY);
-                        ImGui::BeginDisabled(!xraas_inited);
-                        const float spkSz = ImGui::GetFrameHeight();
-                        if (ImGui::ButtonLink(spkId, ImVec2(spkSz + 4.0f, spkSz)))
-                            snd_sys_preview_msg(previewMsg, config.voice_volume);
-                        ImGui::EndDisabled();
-                        const bool spkHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
-                        ImGui::TimedTooltip::TextMDProxy(
-                            ImGui::GetID(spkId) ^ tipSalt, spkHov, "%s",
-                            xraas_inited
-                                ? spkTip
-                                : "### Audio Preview\n_Load a compatible aircraft with X-RAAS active to preview spoken callouts._");
-                        ImGui::Unindent(std::round(12.0f * zoom));
-                    };
-
-                    drawCalloutOption(
-                        "##callout_long_landing",
-                        "<badge=#1a2a44 fg=#ffb347>LONG LANDING</badge>",
-                        config.say_deep_landing == B_FALSE,
-                        B_FALSE,
-                        ICON_FA_VOLUME_UP "##preview_long_landing",
-                        0x1111u,
-                        LONG_LAND_MSG,
-                        "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> callout.");
-
-                    drawCalloutOption(
-                        "##callout_deep_landing",
-                        "<badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>",
-                        config.say_deep_landing != B_FALSE,
-                        B_TRUE,
-                        ICON_FA_VOLUME_UP "##preview_deep_landing",
-                        0x2222u,
-                        DEEP_LAND_MSG,
-                        "### Audio Preview\nClick to hear the spoken <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> callout.");
-                }
-#if LIN
-                ImGui::BeginDisabled();
-#endif /* LIN */
-                CHECK_BOX_INLINE(use_tts, "Use Text-To-Speech", use_tts_tooltip);
-#if LIN
-                ImGui::EndDisabled();
-#endif /* LIN */
                 CHECK_BOX_INLINE(openal_shared, "Shared audio driver context", openal_shared_tooltip);
+
+                // Grouped Speech section -- live preview honors current on-screen
+                // TTS, voice gender, and volume without needing to Save first.
+                ImGui::Dummy(ImVec2(0.0f, std::round(4.0f * zoom)));
+                ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 5.0f);
+                ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                                    ImVec2(std::round(8.0f * zoom), std::round(6.0f * zoom)));
+                if (ImGui::BeginChild("##speech_box", ImVec2(-FLT_MIN, 0.0f),
+                                      ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY,
+                                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
+                {
+                    ImGui::SetWindowFontScale(zoom);
+                    ImGui::PushFontRole(ImGui::ImFontRole::Bold);
+                    ImGui::TextUnformatted("Speech");
+                    ImGui::PopFontRole();
+                    ImGui::Separator();
+
+#if LIN
+                    ImGui::BeginDisabled();
+#endif /* LIN */
+                    CHECK_BOX_INLINE(use_tts, "Use Text-To-Speech", use_tts_tooltip);
+#if LIN
+                    ImGui::EndDisabled();
+#endif /* LIN */
+
+                    // Voice gender: segmented Male | Female ToggleButtons (grayed out when TTS is active)
+                    {
+                        const bool ttsActive = (config.use_tts != B_FALSE);
+                        ImGui::BeginDisabled(ttsActive);
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::TextUnformatted("Voice gender:");
+                        if (!ttsActive)
+                            ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
+                        const bool lblHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+                        ImGui::SameLine(0.0f, std::round(8.0f * zoom));
+                        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
+                        bool isFemale = (config.voice_female != B_FALSE);
+                        if (ImGui::ToggleButtons("##voice_gender", &isFemale, "Male", "Female"))
+                            config.voice_female = isFemale ? B_TRUE : B_FALSE;
+                        ImGui::PopStyleVar();
+                        const bool ctlHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+                        ImGui::EndDisabled();
+
+                        ImGui::TimedTooltip::TextMDProxy(
+                            ImGui::GetID("##voice_gender_tip"), lblHov || ctlHov, "%s",
+                            ttsActive
+                                ? "### Annunciation Voice Gender\n_Unavailable while **Use Text-To-Speech** is enabled -- OS text-to-speech uses your operating system's voice._"
+                                : voice_female_tooltip);
+                    }
+
+                    // Long vs. deep landing callout: segmented ToggleButtons + live audio preview
+                    {
+                        ImGui::Dummy(ImVec2(0.0f, std::round(2.0f * zoom)));
+                        LabelWithTooltip("Long vs. deep landing callout:", say_deep_landing_tooltip);
+
+                        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
+                        bool isDeep = (config.say_deep_landing != B_FALSE);
+                        if (ImGui::ToggleButtons("##say_deep_landing", &isDeep,
+                                                 "LONG LANDING", "DEEP LANDING"))
+                        {
+                            config.say_deep_landing = isDeep ? B_TRUE : B_FALSE;
+                        }
+                        ImGui::PopStyleVar();
+                        Tooltip(say_deep_landing_tooltip);
+
+                        ImGui::SameLine(0.0f, std::round(6.0f * zoom));
+                        const float spkH = ImGui::GetFrameHeight();
+                        const float spkW = spkH + std::round(6.0f * zoom);
+                        ImGui::PushFontRole(ImGui::ImFontRole::Small);
+                        if (ImGui::ButtonLink(ICON_FA_VOLUME_UP "##preview_landing_callout",
+                                              ImVec2(spkW, spkH)))
+                        {
+                            snd_sys_preview_msg(
+                                config.say_deep_landing ? DEEP_LAND_MSG : LONG_LAND_MSG,
+                                config.voice_volume,
+                                config.use_tts,
+                                config.voice_female);
+                        }
+                        ImGui::PopFontRole();
+                        const char *phraseBadge = config.say_deep_landing
+                            ? "<badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>"
+                            : "<badge=#1a2a44 fg=#ffb347>LONG LANDING</badge>";
+                        if (config.use_tts)
+                        {
+                            ImGui::TimedTooltip::Markdown::Text(
+                                "### Live Audio Preview\nClick to hear %s using **OS Text-to-Speech**.",
+                                phraseBadge);
+                        }
+                        else
+                        {
+                            const int volPct = static_cast<int>(std::round(config.voice_volume * 100.0));
+                            ImGui::TimedTooltip::Markdown::Text(
+                                "### Live Audio Preview\nClick to hear %s using the **%s** recorded voice at **%d%%** volume.%s",
+                                phraseBadge,
+                                config.voice_female ? "female" : "male",
+                                volPct,
+                                (volPct == 0) ? "\n\n<small>_Note: Audio volume is currently 0% on the Customize parameters tab._</small>" : "");
+                        }
+                    }
+                }
+                ImGui::EndChild();
+                ImGui::PopStyleVar(2);
 
                 ImGui::TableSetColumnIndex(1);
                 CHECK_BOX_INLINE(nd_alerts_enabled, "Visual alerts", nd_alerts_enabled_tooltip);
@@ -1784,6 +1817,7 @@ void gui_fini(void)
 
 void gui_shutdown(void)
 {
+    snd_sys_preview_fini();
     toast_overlay_fini();
     manual_window_fini();
     destroy_setup_window();
