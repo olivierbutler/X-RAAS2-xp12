@@ -354,6 +354,7 @@ private:
     ImVec2 mCfgHelpAnchorMax = ImVec2(0.0f, 0.0f);
     int mPendingTab = -1;
     float mVolPreviewAt = -1.0f;
+    bool mLastVrEnabled = false;
     bool_t is_destroy;
     xraas_state_config_t config;
     void LoadConfig(void);
@@ -367,11 +368,12 @@ protected:
 
 SettingsWindow::SettingsWindow(WndMode _mode)
     : XPImgWindow((_mode == WND_MODE_FLOAT_CENTERED && xraas_ui_prefs().HasKey("config_window"))
-                      ? WND_MODE_FLOAT
-                      : _mode,
+                      ? WND_MODE_FLOAT_OR_VR
+                      : ((_mode == WND_MODE_FLOAT_CENTERED) ? WND_MODE_FLOAT_CNT_VR : _mode),
                   WND_STYLE_CHROME,
                   WndRect(0, MAIN_WINDOW_H, MAIN_WINDOW_W, 0))
 {
+    mLastVrEnabled = IsVREnabled();
     SetWindowTitle(XRAAS_MENU_NAME " Configuration");
     SetWindowResizingLimits(520, 360, 2400, 1800);
     mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
@@ -579,6 +581,14 @@ ImGuiWindowFlags_ SettingsWindow::beforeBegin()
 
 void SettingsWindow::buildInterface()
 {
+    // Seamlessly move already-open Configuration into VR (or back to 2D) on live VR mode switches.
+    const bool vrNow = IsVREnabled();
+    if (vrNow != mLastVrEnabled || (vrNow && !IsInVR()))
+    {
+        mLastVrEnabled = vrNow;
+        DeferSafeAction([this]() { moveForVR(); });
+    }
+
     ImGui::WindowChromeState &chrome = prefs_chrome_state();
     mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
     const ImGui::WindowChromeHost host =
@@ -1652,7 +1662,21 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##save_glob_locked_tip"), saveGlobDisHov, "%s", globLockedTip);
 
         ImGui::TableNextColumn();
-        CenterText(" ");
+        {
+            const ImVec4 kManualBtn(0.095f, 0.285f, 0.485f, 1.0f);
+            const ImVec4 kManualHov(0.130f, 0.365f, 0.600f, 1.0f);
+            const ImVec4 kManualAct(0.075f, 0.230f, 0.395f, 1.0f);
+            const char *manualLabel = ICON_FA_BOOK_OPEN " User Manual###open_user_manual_btn";
+            const float mBtnW = ImGui::CalcTextSize(ICON_FA_BOOK_OPEN " User Manual").x +
+                                ImGui::GetStyle().FramePadding.x * 2.0f + 12.0f;
+            if (drawScopedButton(
+                    manualLabel, mBtnW,
+                    "Open or close the searchable in-sim **X-RAAS 2.8 User Manual** (also available under **Plugins > X-RAAS > View Documentation**).",
+                    kManualBtn, kManualHov, kManualAct, kWhiteTxt))
+            {
+                DeferAction([]() { manual_window_toggle_user_manual(); });
+            }
+        }
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(globLocked);
         if (drawCenteredButton(ICON_FA_UNDO " Reset Global###reset_global", resetBtnW,
