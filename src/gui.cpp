@@ -991,7 +991,7 @@ void SettingsWindow::buildPreferencesContent()
                         ImGui::TimedTooltip::TextMDProxy(
                             ImGui::GetID("##voice_gender_tip"), lblHov || ctlHov || tagHov, "%s",
                             ttsActive
-                                ? "### Annunciation Voice Gender\n_Unavailable while **Use Text-To-Speech** is enabled -- OS text-to-speech always uses your operating system's voice._"
+                                ? "### Annunciation Voice Gender\n_Unavailable while_ ***Use Text-To-Speech*** _is enabled -- OS text-to-speech always uses your operating system's voice._"
                                 : voice_female_tooltip);
                     }
 

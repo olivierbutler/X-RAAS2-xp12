@@ -266,7 +266,7 @@ static const char *voice_female_tooltip =
     "|---:|:---|\n"
     "| <badge=#3a4756>Male</badge> | Use the **male** recorded voice set. |\n"
     "| <badge=#3a4756>Female</badge> | Use the **female** recorded voice set. |\n\n"
-    "<small>_Click or use the mouse wheel to switch. Ignored when **Use Text-To-Speech** is enabled._</small>";
+    "<small>_Click or use the mouse wheel to switch. Ignored when_ ***Use Text-To-Speech*** _is enabled._</small>";
 
 #if	ACF_TYPE == NO_ACF_TYPE
 static const char *min_engines_tooltip =
