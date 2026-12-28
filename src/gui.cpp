@@ -85,9 +85,9 @@
 #define COPYRIGHT2                                     \
     "X-RAAS is open-source software. See COPYING for " \
     "more information."
-#define TOOLTIP_HINT                                   \
-    "Hint: hover or click any label for styled help; " \
-    "use the top bar to zoom, theme, or pop out."
+#define TOOLTIP_HINT                                       \
+    "Hint: hover or click labels above for tooltips; "     \
+    "adjust window style at top."
 
 const char *config_status = NULL;
 bool_t config_status_onerror = B_FALSE;
@@ -356,6 +356,7 @@ private:
     float mVolPreviewAt = -1.0f;
     int mLastVolPreviewIdx = -1;
     float mImGeeBadgeW = 0.0f;
+    float mImGeeBadgeH = 0.0f;
     bool mLastVrEnabled = false;
     bool_t is_destroy;
     xraas_state_config_t config;
@@ -1766,20 +1767,7 @@ void SettingsWindow::buildPreferencesContent()
         }
     }
     ImGui::Dummy(ImVec2(0.0f, footerTextGap));
-    {
-        const float titleRowY = ImGui::GetCursorPosY();
-        CenterText(COPYRIGHT_TITLE);
-        const float afterTitleY = ImGui::GetCursorPosY();
-        const float estBadgeW = (mImGeeBadgeW > 10.0f) ? mImGeeBadgeW : std::round(126.0f * zoom);
-        const float rightX = ImGui::GetWindowContentRegionMax().x - estBadgeW;
-        if (rightX > ImGui::GetWindowWidth() * 0.56f)
-        {
-            ImGui::SetCursorPos(ImVec2(rightX, titleRowY));
-            ImGui::ImGeeBadge("##xraas_imgee_badge");
-            mImGeeBadgeW = ImGui::GetItemRectSize().x;
-        }
-        ImGui::SetCursorPosY(afterTitleY);
-    }
+    CenterText(COPYRIGHT_TITLE);
     CenterText(COPYRIGHT1);
     CenterText(COPYRIGHT2);
 
@@ -1787,16 +1775,42 @@ void SettingsWindow::buildPreferencesContent()
     {
         clear_config_status();
     }
-    if (config_status != NULL)
     {
-        ImGui::PushStyleColor(ImGuiCol_Text,
-                              config_status_onerror ? ERROR_COLOR : SUCCESS_COLOR);
-        CenterText(config_status);
-        ImGui::PopStyleColor();
-    }
-    else
-    {
-        CenterText(TOOLTIP_HINT);
+        const float bottomRowY = ImGui::GetCursorPosY();
+        const float estBadgeW = (mImGeeBadgeW > 10.0f) ? mImGeeBadgeW : std::round(126.0f * zoom);
+        const float rightX = ImGui::GetWindowContentRegionMax().x - estBadgeW;
+        const float rowCenterTextW = (config_status != NULL)
+                                         ? ImGui::CalcTextSize(config_status).x
+                                         : ImGui::CalcTextSize(TOOLTIP_HINT).x;
+        const float naturalCenterX = (ImGui::GetWindowWidth() - rowCenterTextW) * 0.5f;
+        const float safeX = (naturalCenterX + rowCenterTextW + 10.0f > rightX)
+                                ? (std::max)(ImGui::GetStyle().WindowPadding.x,
+                                             rightX - 10.0f - rowCenterTextW)
+                                : naturalCenterX;
+        ImGui::SetCursorPosX(safeX);
+        if (config_status != NULL)
+        {
+            ImGui::PushStyleColor(ImGuiCol_Text,
+                                  config_status_onerror ? ERROR_COLOR : SUCCESS_COLOR);
+            ImGui::TextUnformatted(config_status);
+            ImGui::PopStyleColor();
+        }
+        else
+        {
+            ImGui::TextUnformatted(TOOLTIP_HINT);
+        }
+        const float afterBottomY = ImGui::GetCursorPosY();
+        if (rightX > ImGui::GetWindowWidth() * 0.50f)
+        {
+            const float textH = ImGui::GetTextLineHeight();
+            const float badgeOffsetY = (mImGeeBadgeH > 0.0f) ? std::floor((textH - mImGeeBadgeH) * 0.5f) : -2.0f;
+            ImGui::SetCursorPos(ImVec2(rightX, bottomRowY + badgeOffsetY));
+            ImGui::ImGeeBadge("##xraas_imgee_badge");
+            const ImVec2 bsz = ImGui::GetItemRectSize();
+            mImGeeBadgeW = bsz.x;
+            mImGeeBadgeH = bsz.y;
+        }
+        ImGui::SetCursorPosY(afterBottomY);
     }
 
     ImGui::PopStyleVar(3);
