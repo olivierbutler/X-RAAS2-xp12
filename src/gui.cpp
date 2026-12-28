@@ -364,7 +364,10 @@ protected:
 };
 
 SettingsWindow::SettingsWindow(WndMode _mode)
-    : XPImgWindow(_mode, WND_STYLE_CHROME,
+    : XPImgWindow((_mode == WND_MODE_FLOAT_CENTERED && xraas_ui_prefs().HasKey("config_window"))
+                      ? WND_MODE_FLOAT
+                      : _mode,
+                  WND_STYLE_CHROME,
                   WndRect(0, MAIN_WINDOW_H, MAIN_WINDOW_W, 0))
 {
     SetWindowTitle(XRAAS_MENU_NAME " Configuration");
