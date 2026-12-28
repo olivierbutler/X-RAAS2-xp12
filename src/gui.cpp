@@ -51,6 +51,7 @@
 
 #include "xp_img_window.h"
 #include "contrib/ImgWindowChrome.h"
+#include "contrib/ImgWindowPrefs.h"
 #include "manual_window.h"
 #include "toast_overlay.h"
 
@@ -90,6 +91,22 @@
 
 const char *config_status = NULL;
 bool_t config_status_onerror = B_FALSE;
+static float config_status_expires_at = 0.0f;
+static constexpr float CONFIG_STATUS_TTL_SEC = 5.0f;
+
+static void clear_config_status(void)
+{
+    config_status = NULL;
+    config_status_onerror = B_FALSE;
+    config_status_expires_at = 0.0f;
+}
+
+static void set_config_status(const char *msg, bool_t is_error)
+{
+    config_status = msg;
+    config_status_onerror = is_error;
+    config_status_expires_at = XPLMGetElapsedTime() + CONFIG_STATUS_TTL_SEC;
+}
 const char *reset_airline_success = "Airline configuration reset successful";
 const char *reset_aircraft_success = "Aircraft configuration reset successful";
 const char *reset_global_success = "Global configuration reset successful";
@@ -112,7 +129,7 @@ enum
     RECREATE_CACHE_CMD
 };
 
-#define MAIN_WINDOW_W 818
+#define MAIN_WINDOW_W 840
 #define MAIN_WINDOW_H 608
 #define BUTTON_WIDTH 230
 
@@ -308,9 +325,21 @@ public:
     void Tooltip(const char *tip);
     void LabelWithTooltip(const char *label, const char *tip);
     bool_t comboList(comboList_t *list, const char *tip = nullptr);
+    std::string ExportStateString() const
+    {
+        return ImgWindowChrome::ExportStateString(*this, prefs_chrome_state());
+    }
+    bool ImportStateString(const char *str)
+    {
+        return ImgWindowChrome::ImportStateString(*this, prefs_chrome_state(), str);
+    }
     bool_t save_disabled;
 
-    ~SettingsWindow() {}
+    ~SettingsWindow()
+    {
+        xraas_ui_prefs_save_if_dirty();
+        xraas_ui_prefs().Unbind("config_window");
+    }
 
     bool_t getIsDestroy(void) { return is_destroy; }
 
@@ -339,7 +368,7 @@ SettingsWindow::SettingsWindow(WndMode _mode)
                   WndRect(0, MAIN_WINDOW_H, MAIN_WINDOW_W, 0))
 {
     SetWindowTitle(XRAAS_MENU_NAME " Configuration");
-    SetWindowResizingLimits(680, 440, 1600, 1100);
+    SetWindowResizingLimits(520, 360, 2400, 1800);
     mChromeConfig.title = XRAAS_MENU_NAME " Configuration";
     mChromeConfig.tier = ImGui::WindowChromeTier::Panel;
     mChromeConfig.width_policy = ImGui::WindowChromeWidthPolicy::MinWidthLock;
@@ -354,11 +383,13 @@ SettingsWindow::SettingsWindow(WndMode _mode)
     mChromeConfig.enable_opacity = true;
     mChromeConfig.enable_cursor_toggle = true;
 
+    const bool loaded = xraas_ui_prefs().Bind("config_window", *this);
     ImGui::WindowChromeState &chrome = prefs_chrome_state();
     mCommittedZoom = chrome.GetZoom();
+    mChromeThemeApplied = false;
     SetImgCursorHandling(chrome.dynamic_cursors);
     SetCurrentZoomScale(chrome.GetZoom());
-    if (std::fabs(chrome.GetZoom() - 1.0f) > 0.0005f)
+    if (!loaded && std::fabs(chrome.GetZoom() - 1.0f) > 0.0005f)
     {
         ScaleWindowGeometry(1.0f, chrome.GetZoom());
     }
@@ -367,7 +398,17 @@ SettingsWindow::SettingsWindow(WndMode _mode)
 
 void SettingsWindow::SetVisible(bool inIsVisible)
 {
-    LoadConfig();
+    if (inIsVisible)
+    {
+        LoadConfig();
+    }
+    else
+    {
+        clear_config_status();
+        mFontDialogOpen = false;
+        mCfgHelpOpen = false;
+        xraas_ui_prefs_save_if_dirty();
+    }
     XPImgWindow::SetVisible(inIsVisible);
 }
 void SettingsWindow::LoadConfig(void)
@@ -558,7 +599,7 @@ void SettingsWindow::buildInterface()
         const float padX = st.WindowPadding.x * 2.0f;
         const float chromeMinW = ImGui::CalcChromeMinWidth(mChromeConfig, &host) + padX;
         const int reqMinW = (std::max)(static_cast<int>(std::ceil(chromeMinW)),
-                                       static_cast<int>(std::ceil(720.0f * mCommittedZoom + padX)));
+                                       static_cast<int>(std::ceil(760.0f * mCommittedZoom + padX)));
         const int reqMaxW = (std::max)(1600, reqMinW + 400);
         const int reqMaxH = (std::max)(1200, reqMinH + 300);
         int curMinW = 0, curMinH = 0, curMaxW = 0, curMaxH = 0;
@@ -572,6 +613,12 @@ void SettingsWindow::buildInterface()
 
     ImgWindowChrome::ApplyActions(*this, mChromeConfig, host, chrome, act, true,
                                   false);
+    if (act.theme_changed || act.glass_changed || act.opacity_changed ||
+        act.zoom_committed || act.cursors_changed || act.fit_requested ||
+        act.popout_toggled)
+    {
+        MarkUserStateDirty();
+    }
 
     if (ImGui::BeginZoomedViewport("##xraas_prefs_body", chrome.viewport,
                                    ImVec2(0.0f, 0.0f), ImGuiWindowFlags_None))
@@ -644,13 +691,11 @@ void SettingsWindow::buildPreferencesContent()
     const float footerButtonRows = 3.0f;
 #endif
     const float footerTextGap = std::round(2.0f * zoom);
-    const float statusLineH = (config_status != NULL) ? lineH : 0.0f;
     const float footerHeight =
         scaledItemSpY +
         frameH * footerButtonRows +
         footerTextGap + scaledItemSpY +
         lineH * 4.0f +
-        statusLineH +
         8.0f;
 
 #define SECTION_TILE(title)                                               \
@@ -715,14 +760,14 @@ void SettingsWindow::buildPreferencesContent()
         if (isDrag)
         {
             hint = wheelOk
-                ? "### Adjust Value\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
-                : "### Adjust Value\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
+                : "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
         else
         {
             hint = wheelOk
-                ? "### Adjust Slider\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
-                : "### Adjust Slider\n<!-- table: borderless noheader cols=92,245 -->\n| Action | Effect |\n|---|---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
+                : "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
 #undef EDIT_MOD_KEY
         ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
@@ -906,10 +951,17 @@ void SettingsWindow::buildPreferencesContent()
                     ImGui::EndDisabled();
 #endif /* LIN */
 
-                    // Voice gender: segmented Male | Female ToggleButtons (grayed out when TTS is active)
+                    // Voice gender: indented & strongly dimmed when TTS is active
+                    // so dependency on recorded-voice mode is unmistakable.
                     {
                         const bool ttsActive = (config.use_tts != B_FALSE);
+                        ImGui::Indent(std::round(12.0f * zoom));
                         ImGui::BeginDisabled(ttsActive);
+                        if (ttsActive)
+                        {
+                            ImGui::PushStyleVar(ImGuiStyleVar_Alpha,
+                                                ImGui::GetStyle().Alpha * 0.42f);
+                        }
                         ImGui::AlignTextToFramePadding();
                         ImGui::TextUnformatted("Voice gender:");
                         if (!ttsActive)
@@ -922,12 +974,24 @@ void SettingsWindow::buildPreferencesContent()
                             config.voice_female = isFemale ? B_TRUE : B_FALSE;
                         ImGui::PopStyleVar();
                         const bool ctlHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+                        bool tagHov = false;
+                        if (ttsActive)
+                        {
+                            ImGui::SameLine(0.0f, std::round(6.0f * zoom));
+                            ImGui::AlignTextToFramePadding();
+                            ImGui::PushFontRole(ImGui::ImFontRole::Small);
+                            ImGui::TextUnformatted("(OS TTS)");
+                            ImGui::PopFontRole();
+                            tagHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+                            ImGui::PopStyleVar();
+                        }
                         ImGui::EndDisabled();
+                        ImGui::Unindent(std::round(12.0f * zoom));
 
                         ImGui::TimedTooltip::TextMDProxy(
-                            ImGui::GetID("##voice_gender_tip"), lblHov || ctlHov, "%s",
+                            ImGui::GetID("##voice_gender_tip"), lblHov || ctlHov || tagHov, "%s",
                             ttsActive
-                                ? "### Annunciation Voice Gender\n_Unavailable while **Use Text-To-Speech** is enabled -- OS text-to-speech uses your operating system's voice._"
+                                ? "### Annunciation Voice Gender\n_Unavailable while **Use Text-To-Speech** is enabled -- OS text-to-speech always uses your operating system's voice._"
                                 : voice_female_tooltip);
                     }
 
@@ -1005,39 +1069,73 @@ void SettingsWindow::buildPreferencesContent()
             ImGui::EndTabItem();
         }
 
-        // Tab 2: Two fixed vertical columns (13 Ground/Runway monitors left,
-        // 12 Approach/Altimeter/Landing monitors right) -- aligned headers and
-        // zero scrollbar so all 25 mouse-wheel checkboxes stay active!
+        // Tab 2: Three chronological flight-phase columns (9 Taxiway & Takeoff,
+        // 9 Approach & Gates, 7 Altimeter & Landing = all 25 monitors) with
+        // generous vertical headroom so no scrollbar appears at any zoom level.
         bool tab2 = ImGui::BeginTabItem("Monitor settings");
         ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
-        Tooltip("**Monitor Settings**\n\nEnable or disable individual RAAS runway, taxiway, approach, and altimeter monitors.");
+        Tooltip("**Monitor Settings**\n\nEnable or disable individual RAAS monitors, grouped left-to-right by phase of flight.");
         if (tab2)
         {
+            static const int kTaxiTakeoffMons[] = {
+                APCH_RWY_ON_GND_MON,
+                ON_RWY_LINEUP_MON,
+                ON_RWY_LINEUP_SHORT_MON,
+                ON_RWY_FLAP_MON,
+                ON_RWY_TKOFF_SHORT_MON,
+                ON_RWY_HOLDING_MON,
+                TWY_TKOFF_MON,
+                LATE_ROTATION_MON,
+                DIST_RMNG_RTO_MON
+            };
+            static const int kApproachGatesMons[] = {
+                APCH_RWY_IN_AIR_MON,
+                APCH_RWY_IN_AIR_SHORT_MON,
+                APCH_TOO_HIGH_UPPER_MON,
+                APCH_TOO_HIGH_LOWER_MON,
+                APCH_TOO_FAST_UPPER_MON,
+                APCH_TOO_FAST_LOWER_MON,
+                APCH_FLAPS_UPPER_MON,
+                APCH_FLAPS_LOWER_MON,
+                APCH_UNSTABLE_MON
+            };
+            static const int kAltimeterLandingMons[] = {
+                ALTM_QNE_MON,
+                ALTM_QNH_MON,
+                ALTM_QFE_MON,
+                TWY_LAND_MON,
+                LONG_LAND_MON,
+                DIST_RMNG_LAND_MON,
+                RWY_END_MON
+            };
+
             const float tabChildHeight =
                 (std::max)(120.0f, ImGui::GetContentRegionAvail().y - footerHeight);
             ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f, scaledWinPadY));
             ImGui::BeginChild("FixedHeightArea2", ImVec2(0, tabChildHeight), true);
             ImGui::SetWindowFontScale(zoom);
-            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(10.0f, (std::max)(1.0f, std::floor(2.5f * zoom))));
+            ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(8.0f, (std::max)(1.0f, std::floor(3.0f * zoom))));
             ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
-                                ImVec2(baseStyle.ItemSpacing.x, (std::max)(1.0f, std::floor(2.5f * zoom))));
-            if (ImGui::BeginTable("##monitor_cols", 2,
+                                ImVec2(baseStyle.ItemSpacing.x, (std::max)(2.0f, std::floor(4.0f * zoom))));
+            if (ImGui::BeginTable("##monitor_cols", 3,
                                   ImGuiTableFlags_SizingStretchSame |
                                       ImGuiTableFlags_BordersInnerV |
                                       ImGuiTableFlags_PadOuterX,
                                   ImVec2(ImGui::GetContentRegionAvail().x, 0)))
             {
-                const int splitIdx = APCH_TOO_HIGH_UPPER_MON; // 13 left, 12 right
-
                 // Row 0: Aligned section headers
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
                 ImGui::PushFontRole(ImGui::ImFontRole::Bold);
-                ImGui::TextUnformatted("Runway, Taxiway & Rollout");
+                ImGui::TextUnformatted("Taxiway & Takeoff");
                 ImGui::PopFontRole();
                 ImGui::TableSetColumnIndex(1);
                 ImGui::PushFontRole(ImGui::ImFontRole::Bold);
-                ImGui::TextUnformatted("Approach, Altimeter & Landing");
+                ImGui::TextUnformatted("Approach & Gates");
+                ImGui::PopFontRole();
+                ImGui::TableSetColumnIndex(2);
+                ImGui::PushFontRole(ImGui::ImFontRole::Bold);
+                ImGui::TextUnformatted("Altimeter & Landing");
                 ImGui::PopFontRole();
 
                 // Row 1: Aligned horizontal rule
@@ -1046,27 +1144,35 @@ void SettingsWindow::buildPreferencesContent()
                 ImGui::Separator();
                 ImGui::TableSetColumnIndex(1);
                 ImGui::Separator();
+                ImGui::TableSetColumnIndex(2);
+                ImGui::Separator();
 
-                // Row 2: Top-to-bottom checkboxes in each column
+                // Row 2: Top-to-bottom checkboxes in each chronological phase column
                 ImGui::TableNextRow();
                 ImGui::TableSetColumnIndex(0);
-                for (int i = 0; i < splitIdx && i < NUM_MONITORS; i++)
+                for (int idx : kTaxiTakeoffMons)
                 {
 #if ACF_TYPE == FF_A320_ACF_TYPE
-                    if (i == ON_RWY_FLAP_MON)
+                    if (idx == ON_RWY_FLAP_MON)
                         ImGui::BeginDisabled();
 #endif /* ACF_TYPE == FF_A320_ACF_TYPE */
-                    CHECK_BOX_MONITOR_INLINE(i);
+                    CHECK_BOX_MONITOR_INLINE(idx);
 #if ACF_TYPE == FF_A320_ACF_TYPE
-                    if (i == ON_RWY_FLAP_MON)
+                    if (idx == ON_RWY_FLAP_MON)
                         ImGui::EndDisabled();
 #endif /* ACF_TYPE == FF_A320_ACF_TYPE */
                 }
 
                 ImGui::TableSetColumnIndex(1);
-                for (int i = splitIdx; i < NUM_MONITORS; i++)
+                for (int idx : kApproachGatesMons)
                 {
-                    CHECK_BOX_MONITOR_INLINE(i);
+                    CHECK_BOX_MONITOR_INLINE(idx);
+                }
+
+                ImGui::TableSetColumnIndex(2);
+                for (int idx : kAltimeterLandingMons)
+                {
+                    CHECK_BOX_MONITOR_INLINE(idx);
                 }
 
                 ImGui::EndTable();
@@ -1365,19 +1471,37 @@ void SettingsWindow::buildPreferencesContent()
         }
         ImGui::EndDisabled();
 #else  /* !XRAAS_IS_EMBEDDED */
+        const bool acfLocked = (config.cfg_type == CONFIG_TARGET_LIVERY);
+        const bool globLocked = (config.cfg_type != CONFIG_TARGET_GLOBAL);
+        const char *acfLockedTip =
+            "### Aircraft Scope Locked\n"
+            "An <badge=#1e5f99>AIRLINE</badge> (livery) configuration is currently active and overrides aircraft-level settings.\n\n"
+            "Click **Reset Airline** first to edit or reset the Aircraft configuration.";
+        const char *globLockedTip =
+            (config.cfg_type == CONFIG_TARGET_LIVERY)
+                ? "### Global Scope Locked\n"
+                  "An <badge=#1e5f99>AIRLINE</badge> (livery) configuration is currently active and overrides Global settings.\n\n"
+                  "Reset higher-priority overrides (**Reset Airline** / **Reset Aircraft**) first to edit or reset the Global configuration."
+                : "### Global Scope Locked\n"
+                  "An <badge=#2e7d32>AIRCRAFT</badge> configuration is currently active for this plane and overrides Global settings.\n\n"
+                  "Click **Reset Aircraft** first to fall back to and edit the Global configuration.";
+
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
+        ImGui::BeginDisabled(acfLocked);
         if (drawScopedButton(
                 (config.cfg_type == CONFIG_TARGET_AIRCRAFT)
                     ? ICON_FA_SAVE " Save Aircraft <pill=#143d16 fg=#9effb0>ACTIVE</pill>###save_aircraft"
                     : ICON_FA_SAVE " Save Aircraft###save_aircraft",
-                saveBtnW, save_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
+                saveBtnW, acfLocked ? nullptr : save_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
         }
+        const bool saveAcfDisHov = acfLocked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
         ImGui::EndDisabled();
+        ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##save_acf_locked_tip"), saveAcfDisHov, "%s", acfLockedTip);
+
         ImGui::TableNextColumn();
         {
             const char *helpLabel = ICON_FA_QUESTION_CIRCLE " Configuration Scopes###cfg_scopes_help";
@@ -1394,36 +1518,46 @@ void SettingsWindow::buildPreferencesContent()
             mCfgHelpAnchorMax = ImGui::GetItemRectMax();
         }
         ImGui::TableNextColumn();
-        ImGui::BeginDisabled(config.cfg_type == CONFIG_TARGET_LIVERY);
+        ImGui::BeginDisabled(acfLocked);
         if (drawScopedButton(ICON_FA_UNDO " Reset Aircraft###reset_aircraft", resetBtnW,
-                             reset_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
+                             acfLocked ? nullptr : reset_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             reset_config(CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
         }
+        const bool resetAcfDisHov = acfLocked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
         ImGui::EndDisabled();
+        ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##reset_acf_locked_tip"), resetAcfDisHov, "%s", acfLockedTip);
 
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
-        ImGui::BeginDisabled(config.cfg_type != CONFIG_TARGET_GLOBAL);
+        ImGui::BeginDisabled(globLocked);
         if (drawCenteredButton(
                 (config.cfg_type == CONFIG_TARGET_GLOBAL)
                     ? ICON_FA_SAVE " Save Global <pill=#2e7d32>ACTIVE</pill>###save_global"
                     : ICON_FA_SAVE " Save Global###save_global",
-                saveBtnW, save_glob_tooltip))
+                saveBtnW, globLocked ? nullptr : save_glob_tooltip))
         {
             save_config(&config, CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
+        const bool saveGlobDisHov = globLocked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+        ImGui::EndDisabled();
+        ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##save_glob_locked_tip"), saveGlobDisHov, "%s", globLockedTip);
+
         ImGui::TableNextColumn();
         CenterText(" ");
         ImGui::TableNextColumn();
-        if (drawCenteredButton(ICON_FA_UNDO " Reset Global###reset_global", resetBtnW, reset_glob_tooltip))
+        ImGui::BeginDisabled(globLocked);
+        if (drawCenteredButton(ICON_FA_UNDO " Reset Global###reset_global", resetBtnW,
+                               globLocked ? nullptr : reset_glob_tooltip))
         {
             reset_config(CONFIG_TARGET_GLOBAL);
             LoadConfig();
         }
+        const bool resetGlobDisHov = globLocked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
         ImGui::EndDisabled();
+        ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##reset_glob_locked_tip"), resetGlobDisHov, "%s", globLockedTip);
 #endif /* !XRAAS_IS_EMBEDDED */
 
         ImGui::EndTable();
@@ -1434,20 +1568,32 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::InfoBoxConfig ib;
         ib.header.title = ICON_FA_INFO_CIRCLE " Configuration Hierarchy";
         ib.header.badge_text = "Ch. 5";
-        ib.header.right_status_badge =
-            (config.cfg_type == CONFIG_TARGET_LIVERY)     ? "ACTIVE: AIRLINE"
-            : (config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? "ACTIVE: AIRCRAFT"
-                                                          : "ACTIVE: GLOBAL";
-        ib.default_wrap_width = 400.0f;
+        if (config.cfg_type == CONFIG_TARGET_LIVERY)
+        {
+            ib.header.right_status_badge = "ACTIVE: AIRLINE";
+            ib.header.right_status_bg = ImVec4(0.14f, 0.32f, 0.49f, 1.0f);
+            ib.header.right_status_fg = ImVec4(0.86f, 0.95f, 1.00f, 1.0f);
+        }
+        else if (config.cfg_type == CONFIG_TARGET_AIRCRAFT)
+        {
+            ib.header.right_status_badge = "ACTIVE: AIRCRAFT";
+            ib.header.right_status_bg = ImVec4(0.18f, 0.39f, 0.22f, 1.0f);
+            ib.header.right_status_fg = ImVec4(0.86f, 0.99f, 0.89f, 1.0f);
+        }
+        else
+        {
+            ib.header.right_status_badge = "ACTIVE: GLOBAL";
+        }
+        ib.default_wrap_width = 410.0f;
         if (ImGui::BeginInfoBox("##xraas_cfg_scopes_infobox", &mCfgHelpOpen,
                                 mCfgHelpAnchorMin, mCfgHelpAnchorMax, ib))
         {
             ImGui::Markdown::TextWrapped(
                 "X-RAAS loads configuration files from **most specific to least specific** "
                 "(only the currently active scope and more-specific overrides can be saved):\n\n"
-                "<!-- table: borderless noheader cols=68,310 -->\n"
+                "<!-- table: borderless noheader cols=86,304 -->\n"
                 "| Scope | Precedence |\n"
-                "|---|---|\n"
+                "|---:|:---|\n"
                 "| <badge=#1e5f99>AIRLINE</badge> | Highest -- applies only to the current livery. |\n"
                 "| <badge=#2e7d32>AIRCRAFT</badge> | Applies to all liveries of the loaded aircraft. |\n"
                 "| <badge=#607d8b>GLOBAL</badge> | Fallback default for every compatible aircraft. |");
@@ -1469,20 +1615,21 @@ void SettingsWindow::buildPreferencesContent()
     CenterText(COPYRIGHT_TITLE);
     CenterText(COPYRIGHT1);
     CenterText(COPYRIGHT2);
-    CenterText(TOOLTIP_HINT);
 
+    if (config_status != NULL && XPLMGetElapsedTime() >= config_status_expires_at)
+    {
+        clear_config_status();
+    }
     if (config_status != NULL)
     {
-        if (config_status_onerror)
-        {
-            ImGui::PushStyleColor(ImGuiCol_Text, ERROR_COLOR);
-        }
-        else
-        {
-            ImGui::PushStyleColor(ImGuiCol_Text, SUCCESS_COLOR);
-        }
+        ImGui::PushStyleColor(ImGuiCol_Text,
+                              config_status_onerror ? ERROR_COLOR : SUCCESS_COLOR);
         CenterText(config_status);
         ImGui::PopStyleColor();
+    }
+    else
+    {
+        CenterText(TOOLTIP_HINT);
     }
 
     ImGui::PopStyleVar(3);
@@ -1494,8 +1641,7 @@ void gui_show_setup_window(void)
 {
     if (setup_window != nullptr)
     {
-        config_status = NULL;
-        config_status_onerror = B_FALSE;
+        clear_config_status();
         setup_window->SetVisible(true);
     }
 }
@@ -1547,8 +1693,7 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
     if (!strlen(filename))
     {
         logMsg("Saving the configuration for the default livery is not supported ");
-        config_status_onerror = B_TRUE;
-        config_status = save_airline_not_supported;
+        set_config_status(save_airline_not_supported, B_TRUE);
         free(filename);
         return;
     }
@@ -1558,8 +1703,7 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
     {
         logMsg("Error writing configuration file %s: %s", filename,
                strerror(errno));
-        config_status_onerror = B_TRUE;
-        config_status = error_writing_cfg;
+        set_config_status(error_writing_cfg, B_TRUE);
         free(filename);
         return;
     }
@@ -1574,18 +1718,16 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
     xraas_init();
     gui_update();
 
-    config_status_onerror = B_FALSE;
-
     switch (target)
     {
     case CONFIG_TARGET_LIVERY:
-        config_status = saved_airline_success;
+        set_config_status(saved_airline_success, B_FALSE);
         break;
     case CONFIG_TARGET_AIRCRAFT:
-        config_status = saved_aircraft_success;
+        set_config_status(saved_aircraft_success, B_FALSE);
         break;
     case CONFIG_TARGET_GLOBAL:
-        config_status = saved_global_success;
+        set_config_status(saved_global_success, B_FALSE);
         break;
     }
 }
@@ -1600,17 +1742,16 @@ static void reset_config(conf_target_t target)
         xraas_init();
         gui_update();
 
-        config_status_onerror = B_FALSE;
         switch (target)
         {
         case CONFIG_TARGET_LIVERY:
-            config_status = reset_airline_success;
+            set_config_status(reset_airline_success, B_FALSE);
             break;
         case CONFIG_TARGET_AIRCRAFT:
-            config_status = reset_aircraft_success;
+            set_config_status(reset_aircraft_success, B_FALSE);
             break;
         case CONFIG_TARGET_GLOBAL:
-            config_status = reset_global_success;
+            set_config_status(reset_global_success, B_FALSE);
             break;
         default:
             VERIFY(0);
@@ -1618,8 +1759,7 @@ static void reset_config(conf_target_t target)
     }
     else
     {
-        config_status_onerror = B_TRUE;
-        config_status = error_reset_cfg;
+        set_config_status(error_reset_cfg, B_TRUE);
     }
     free(filename);
 }
@@ -1636,8 +1776,7 @@ static void menu_cb(void *menu, void *item)
     switch (cmd)
     {
     case CONFIG_GUI_CMD:
-        config_status = NULL;
-        config_status_onerror = B_FALSE;
+        clear_config_status();
         setup_window->SetVisible(B_TRUE);
         break;
     case DBG_GUI_TOGGLE_CMD:
@@ -1738,9 +1877,8 @@ static int command_cb(XPLMCommandRef cmd, XPLMCommandPhase phase,
         {
             if (!setup_window->GetVisible())
             {
+                clear_config_status();
                 setup_window->SetVisible(true);
-                config_status = NULL;
-                config_status_onerror = B_FALSE;
             }
             else
                 setup_window->SetVisible(false);
@@ -1818,9 +1956,9 @@ void gui_fini(void)
 void gui_shutdown(void)
 {
     snd_sys_preview_fini();
+    destroy_setup_window();
     toast_overlay_fini();
     manual_window_fini();
-    destroy_setup_window();
     if (imgui_initied)
     {
         XPImgWindowCleanup();
