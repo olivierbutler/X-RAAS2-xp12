@@ -352,6 +352,8 @@ private:
     bool mCfgHelpOpen = false;
     ImVec2 mCfgHelpAnchorMin = ImVec2(0.0f, 0.0f);
     ImVec2 mCfgHelpAnchorMax = ImVec2(0.0f, 0.0f);
+    int mPendingTab = -1;
+    float mVolPreviewAt = -1.0f;
     bool_t is_destroy;
     xraas_state_config_t config;
     void LoadConfig(void);
@@ -763,14 +765,14 @@ void SettingsWindow::buildPreferencesContent()
         if (isDrag)
         {
             hint = wheelOk
-                ? "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
-                : "### Adjust Value\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Value\n<!-- table: borderless noheader cols=\"86,250\" -->\n| Action | Effect |\n|---:|:---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |"
+                : "### Adjust Value\n<!-- table: borderless noheader cols=\"86,250\" -->\n| Action | Effect |\n|---:|:---|\n| **Drag** | Scrub horizontally |\n| **Double-click** | Type exact value _(or " EDIT_MOD_KEY ")_ |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
         else
         {
             hint = wheelOk
-                ? "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
-                : "### Adjust Slider\n<!-- table: borderless noheader -->\n| Action | Effect |\n|---:|:---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
+                ? "### Adjust Slider\n<!-- table: borderless noheader cols=\"86,250\" -->\n| Action | Effect |\n|---:|:---|\n| **Mouse wheel** | Step cleanly |\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |"
+                : "### Adjust Slider\n<!-- table: borderless noheader cols=\"86,250\" -->\n| Action | Effect |\n|---:|:---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
 #undef EDIT_MOD_KEY
         ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
@@ -879,6 +881,66 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::PopID();                                                           \
     } while (0)
 
+    // Fire debounced Audio volume preview once mouse-wheel ticks settle
+    if (mVolPreviewAt > 0.0f && XPLMGetElapsedTime() >= mVolPreviewAt)
+    {
+        mVolPreviewAt = -1.0f;
+        if (!config.use_tts && config.voice_volume > 0.005)
+        {
+            snd_sys_preview_msg(CAUTION_MSG, config.voice_volume, B_FALSE, config.voice_female);
+        }
+    }
+
+    static const char *const kTabNames[3] = {
+        "Global settings", "Monitor settings", "Customize parameters"
+    };
+    auto drawTabNavButtons = [&](int curTab) {
+        ImGui::PushFontRole(ImGui::ImFontRole::Small);
+        const float btnH = ImGui::GetFrameHeight();
+        const float btnW = btnH + std::round(12.0f * zoom);
+        const float minY = ImGui::GetCursorPosY() + std::round(2.0f * zoom);
+        const float pinnedY = ImGui::GetWindowHeight() - btnH - scaledWinPadY;
+        if (pinnedY > minY)
+        {
+            ImGui::SetCursorPosY(pinnedY);
+        }
+        const float leftX = ImGui::GetCursorPosX();
+        const float rightX = leftX + ImGui::GetContentRegionAvail().x - btnW;
+
+        const bool hasPrev = (curTab > 0);
+        ImGui::BeginDisabled(!hasPrev);
+        if (ImGui::ButtonLink(ICON_FA_ARROW_LEFT "##tab_prev", ImVec2(btnW, btnH)))
+        {
+            mPendingTab = curTab - 1;
+        }
+        if (hasPrev)
+        {
+            ImGui::TimedTooltip::Markdown::Text("Previous tab: **%s**", kTabNames[curTab - 1]);
+        }
+        ImGui::EndDisabled();
+
+        ImGui::SameLine();
+        if (rightX > ImGui::GetCursorPosX())
+        {
+            ImGui::SetCursorPosX(rightX);
+        }
+        const bool hasNext = (curTab < 2);
+        ImGui::BeginDisabled(!hasNext);
+        if (ImGui::ButtonLink(ICON_FA_ARROW_RIGHT "##tab_next", ImVec2(btnW, btnH)))
+        {
+            mPendingTab = curTab + 1;
+        }
+        if (hasNext)
+        {
+            ImGui::TimedTooltip::Markdown::Text("Next tab: **%s**", kTabNames[curTab + 1]);
+        }
+        ImGui::EndDisabled();
+        ImGui::PopFontRole();
+    };
+
+    const int requestedTab = mPendingTab;
+    mPendingTab = -1;
+
     // Begin the tab bar
     if (ImGui::BeginTabBar("MyTabBar"))
     {
@@ -886,7 +948,8 @@ void SettingsWindow::buildPreferencesContent()
         // Tab 1: Two fixed vertical columns (top-to-bottom per column),
         // checkbox immediately before each label. Header row lives in its own
         // TableNextRow() so both columns align mathematically pixel-for-pixel.
-        bool tab1 = ImGui::BeginTabItem("Global settings");
+        bool tab1 = ImGui::BeginTabItem("Global settings", nullptr,
+                                        (requestedTab == 0) ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None);
         ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
         Tooltip("**Global Settings**\n\nMaster power, distance units, voice options, visual alert routing, and OpenAL context settings.");
         if (tab1)
@@ -1067,6 +1130,7 @@ void SettingsWindow::buildPreferencesContent()
                 ImGui::EndTable();
             }
             ImGui::PopStyleVar();
+            drawTabNavButtons(0);
             ImGui::EndChild();
             ImGui::PopStyleVar();
             ImGui::EndTabItem();
@@ -1075,7 +1139,8 @@ void SettingsWindow::buildPreferencesContent()
         // Tab 2: Three chronological flight-phase columns (9 Taxiway & Takeoff,
         // 9 Approach & Gates, 7 Altimeter & Landing = all 25 monitors) with
         // generous vertical headroom so no scrollbar appears at any zoom level.
-        bool tab2 = ImGui::BeginTabItem("Monitor settings");
+        bool tab2 = ImGui::BeginTabItem("Monitor settings", nullptr,
+                                        (requestedTab == 1) ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None);
         ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
         Tooltip("**Monitor Settings**\n\nEnable or disable individual RAAS monitors, grouped left-to-right by phase of flight.");
         if (tab2)
@@ -1181,6 +1246,7 @@ void SettingsWindow::buildPreferencesContent()
                 ImGui::EndTable();
             }
             ImGui::PopStyleVar(2);
+            drawTabNavButtons(1);
             ImGui::EndChild();
             ImGui::PopStyleVar();
             ImGui::EndTabItem();
@@ -1190,7 +1256,8 @@ void SettingsWindow::buildPreferencesContent()
         // MouseWheelSliderWithReset + MouseWheelDragWithReset +
         // MouseWheelComboWithReset (true factory defaults from xraas_cfg.c
         // with instant toggle-back undo and live mouse-wheel stepping!).
-        bool tab3 = ImGui::BeginTabItem("Customize parameters");
+        bool tab3 = ImGui::BeginTabItem("Customize parameters", nullptr,
+                                        (requestedTab == 2) ? ImGuiTabItemFlags_SetSelected : ImGuiTabItemFlags_None);
         ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
         Tooltip("**Customize Parameters**\n\nFine-tune runway length thresholds, approach gates, flap limits, and visual overlay styling. Every control includes an inline reset/restore toggle back to its X-RAAS factory default.");
         if (tab3)
@@ -1229,8 +1296,34 @@ void SettingsWindow::buildPreferencesContent()
                         ImGui::TableSetupColumn("Label", ImGuiTableColumnFlags_WidthStretch, 0.40f);
                         ImGui::TableSetupColumn("Ctrl", ImGuiTableColumnFlags_WidthStretch, 0.60f);
 
-                        SLIDER_FLOAT(voice_volume, "Audio volume", voice_volume_tooltip, "%.0f %%",
-                                     100.0f, 0, 100, 100);
+                        {
+                            float volPct = static_cast<float>(config.voice_volume * 100.0);
+                            ImGui::TableNextRow();
+                            ImGui::TableNextColumn();
+                            LabelWithTooltip("Audio volume", voice_volume_tooltip);
+                            ImGui::TableNextColumn();
+                            ImGui::SetNextItemWidth(-FLT_MIN);
+                            const bool volChanged = ImGui::MouseWheelSliderWithReset(
+                                "##voice_volume", &volPct, 100.0f, 0.0f, 100.0f,
+                                "%.0f %%", ImGuiSliderFlags_AlwaysClamp);
+                            showControlHint(ImGui::GetID("##hint_voice_volume"), false);
+                            config.voice_volume = volPct / 100.0;
+                            if (ImGui::IsItemDeactivatedAfterEdit())
+                            {
+                                mVolPreviewAt = -1.0f;
+                                if (!config.use_tts && config.voice_volume > 0.005)
+                                {
+                                    snd_sys_preview_msg(CAUTION_MSG, config.voice_volume,
+                                                        B_FALSE, config.voice_female);
+                                }
+                            }
+                            else if (volChanged && !ImGui::IsItemActive())
+                            {
+                                // Mouse-wheel or Reset click: debounce briefly so fast wheel
+                                // notches settle into one crisp "Caution" sample.
+                                mVolPreviewAt = XPLMGetElapsedTime() + 0.22f;
+                            }
+                        }
 #if ACF_TYPE == NO_ACF_TYPE
                         DRAG_INT(min_engines, "Min. engines", min_engines_tooltip, "%d",
                                  2, 1, 1, 10);
@@ -1334,6 +1427,7 @@ void SettingsWindow::buildPreferencesContent()
                 ImGui::EndTable();
             }
             ImGui::PopStyleVar();
+            drawTabNavButtons(2);
             ImGui::EndChild();
             ImGui::PopStyleVar();
             ImGui::EndTabItem();

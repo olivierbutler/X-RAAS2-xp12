@@ -385,6 +385,8 @@ Settings are organized into three tabs -- **Global settings**, **Monitor setting
 
 #### 5.1.1 Global settings
 
+The **Global settings** tab organizes master controls into **General & Voice** (with an inset **Speech** panel grouping *Use Text-To-Speech*, *Voice gender*, and *Long vs. deep landing callout* alongside a live speaker preview button) and **Visual Alerts & Startup**. Live audio previews -- both the speaker button inside **Speech** and the **Audio volume** slider on Tab 3 -- immediately reflect your current on-screen TTS, voice gender, and volume selections without requiring you to click **Save** first.
+
 <!-- keep-together -->
 ![Global settings tab](<images/config_window_1.png =88% center lightbox>)
 <!-- /keep-together -->
@@ -458,7 +460,7 @@ Every control on **Customize parameters** supports mouse-wheel stepping, horizon
 <!-- table-preset: cols="190,325,72,225" -->
 | **Parameter** | **Description** | **Default** | **Config Param** |
 | :--- | :--- | :--- | :--- |
-| **Audio volume** | Relative audio gain for X-RAAS aural annunciations (`0 %` to `100 %`). | **100 %** | `voice_volume` |
+| **Audio volume** | Relative audio gain for X-RAAS aural annunciations (`0 %` to `100 %`). Releasing or scrolling the slider plays a live *"Caution"* voice preview at the current on-screen volume and voice gender (ignored when OS Text-to-Speech is active). | **100 %** | `voice_volume` |
 | **Min. engines** | Minimum number of engines required for the aircraft to be treated as an airliner and permit X-RAAS startup.<br/>*Note: omitted in aircraft-embedded packages.* | **2** | `min_engines` |
 | **Min. MTOW** | Lowest aircraft Maximum Takeoff Weight (`MTOW`, in kg) required to permit X-RAAS startup.<br/>*Note: omitted in aircraft-embedded packages.* | **5700 kg** | `min_mtow` |
 | **Min. takeoff dist.** | Minimum runway length remaining considered safe for takeoff; shorter runways trigger caution annunciations. See section [4.4 Lined up on runway too short for takeoff](#44-lined-up-on-runway-too-short-for-takeoff). | **1000 m** | `min_takeoff_dist` |

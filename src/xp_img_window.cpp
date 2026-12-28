@@ -321,6 +321,15 @@ bool XPImgWindowInit() {
 	}
 #endif
 
+	// Desktop-pace tooltip hover delay (double the 25-cycle default; high-watermark
+	// auto-dismiss cascades after display and stays unchanged).
+	{
+		static ImGui::TimedTooltip::TooltipConfig s_tipCfg;
+		s_tipCfg = ImGui::TimedTooltip::GetConfig();
+		s_tipCfg.hover_delay_cycles = 50;
+		ImGui::TimedTooltip::SetDefaultTooltipConfig(&s_tipCfg);
+	}
+
 	XPImgWindow::fontChinese = LoadFontWithFallback(
 		GetXPlanePath() + CN_WND_STANDARD_FONT, "", static_cast<float>(WND_FONT_SIZE), chineseRanges);
 	if (!XPImgWindow::fontChinese) {
