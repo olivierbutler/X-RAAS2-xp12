@@ -118,7 +118,7 @@ log_init_msg(bool_t display, int timeout, const char *man_sect,
 		    prio,
 		    dur,
 		    B_FALSE,
-		    "Click to open Configuration  --  <icon close /> Dismiss  --  Drag grip or right-drag",
+		    "Click to open Configuration  --  <icon close /> Dismiss  --  Drag anywhere to move",
 		    "xraas_init_msg",
 		    B_TRUE);
 	}

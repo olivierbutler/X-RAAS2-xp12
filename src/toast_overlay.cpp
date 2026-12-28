@@ -43,7 +43,6 @@ ImgToastWindow *EnsureToastWindow()
 		gToastWindow->SetAvoidTopMenuBar(true);
 		gToastWindow->SetAllowRightDragMove(true);
 		gToastWindow->SetAllowLeftDragHandle(true);
-		gToastWindow->SetVrPersistentIdle(true);
 
 		ImGui::ToastConfig &cfg = gToastWindow->GetConfig();
 		cfg.max_visible = 3;

@@ -1302,7 +1302,7 @@ void SettingsWindow::buildPreferencesContent()
                         "X-RAAS Runway Advisory",
                         "<badge=#1e5f99>ADVISORY</badge> Approaching **`RWY 28R`** -- verify clearance before crossing hold-short line.",
                         XRAAS_TOAST_INFO, 2, 6.0f, B_TRUE,
-                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag anywhere to move",
                         "xraas_test_advisory", B_FALSE);
                     break;
                 case 1:
@@ -1310,7 +1310,7 @@ void SettingsWindow::buildPreferencesContent()
                         "ON RUNWAY 28R",
                         "<badge=#b86e00>CAUTION</badge> Extended holding on active **`RWY 28R`** -- *1,850 m* remaining.",
                         XRAAS_TOAST_WARNING, 5, 7.0f, B_TRUE,
-                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag anywhere to move",
                         "xraas_test_caution", B_FALSE);
                     break;
                 case 2:
@@ -1318,7 +1318,7 @@ void SettingsWindow::buildPreferencesContent()
                         "SHORT RUNWAY 28R",
                         "<badge=#c62828>WARNING</badge> **`750 M REMAINING`** -- below minimum takeoff length (`1,000 m`).",
                         XRAAS_TOAST_ERROR, 10, 8.0f, B_TRUE,
-                        "Hover to pause  --  <icon close /> Dismiss  --  Drag top grip or right-drag to move",
+                        "Hover to pause  --  <icon close /> Dismiss  --  Drag anywhere to move",
                         "xraas_test_warning", B_FALSE);
                     break;
                 default:
@@ -1326,7 +1326,7 @@ void SettingsWindow::buildPreferencesContent()
                         "X-RAAS " XRAAS2_VERSION,
                         "<pill=#2e7d32>ACTIVE</pill> Annunciations ready using **feet** (`US` runway numbering).",
                         XRAAS_TOAST_SUCCESS, 2, 5.0f, B_TRUE,
-                        "Click to open Configuration  --  <icon close /> Dismiss  --  Drag grip or right-drag",
+                        "Click to open Configuration  --  <icon close /> Dismiss  --  Drag anywhere to move",
                         "xraas_test_status", B_TRUE);
                     break;
                 }
