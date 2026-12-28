@@ -354,6 +354,8 @@ private:
     ImVec2 mCfgHelpAnchorMax = ImVec2(0.0f, 0.0f);
     int mPendingTab = -1;
     float mVolPreviewAt = -1.0f;
+    int mLastVolPreviewIdx = -1;
+    float mImGeeBadgeW = 0.0f;
     bool mLastVrEnabled = false;
     bool_t is_destroy;
     xraas_state_config_t config;
@@ -896,14 +898,40 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::PopID();                                                           \
     } while (0)
 
+    auto playVariedVolPreview = [&]() {
+        if (config.use_tts || config.voice_volume <= 0.005)
+            return;
+        const msg_type_t landCallout = config.say_deep_landing ? DEEP_LAND_MSG : LONG_LAND_MSG;
+        const msg_type_t kVolPool[] = {
+            APCH_MSG,
+            ON_RWY_MSG,
+            SHORT_RWY_MSG,
+            FLAPS_MSG,
+            TOO_HIGH_MSG,
+            TOO_FAST_MSG,
+            UNSTABLE_MSG,
+            ALT_SET_MSG,
+            CAUTION_MSG,
+            landCallout
+        };
+        const int count = static_cast<int>(IM_ARRAYSIZE(kVolPool));
+        static uint32_t s_rng = 0x5A17C3E1u;
+        s_rng ^= static_cast<uint32_t>(XPLMGetElapsedTime() * 1000.0f);
+        s_rng = s_rng * 1664525u + 1013904223u;
+        int pick = static_cast<int>((s_rng >> 8) % static_cast<uint32_t>(count));
+        if (pick == mLastVolPreviewIdx && count > 1)
+        {
+            pick = (pick + 1 + static_cast<int>((s_rng >> 16) % static_cast<uint32_t>(count - 1))) % count;
+        }
+        mLastVolPreviewIdx = pick;
+        snd_sys_preview_msg(kVolPool[pick], config.voice_volume, B_FALSE, config.voice_female);
+    };
+
     // Fire debounced Audio volume preview once mouse-wheel ticks settle
     if (mVolPreviewAt > 0.0f && XPLMGetElapsedTime() >= mVolPreviewAt)
     {
         mVolPreviewAt = -1.0f;
-        if (!config.use_tts && config.voice_volume > 0.005)
-        {
-            snd_sys_preview_msg(CAUTION_MSG, config.voice_volume, B_FALSE, config.voice_female);
-        }
+        playVariedVolPreview();
     }
 
     static const char *const kTabNames[3] = {
@@ -1328,16 +1356,12 @@ void SettingsWindow::buildPreferencesContent()
                             if (ImGui::IsItemDeactivatedAfterEdit())
                             {
                                 mVolPreviewAt = -1.0f;
-                                if (!config.use_tts && config.voice_volume > 0.005)
-                                {
-                                    snd_sys_preview_msg(CAUTION_MSG, config.voice_volume,
-                                                        B_FALSE, config.voice_female);
-                                }
+                                playVariedVolPreview();
                             }
                             else if (volChanged && !ImGui::IsItemActive())
                             {
                                 // Mouse-wheel or Reset click: debounce briefly so fast wheel
-                                // notches settle into one crisp "Caution" sample.
+                                // notches settle into one crisp RAAS sample.
                                 mVolPreviewAt = XPLMGetElapsedTime() + 0.22f;
                             }
                         }
@@ -1742,7 +1766,20 @@ void SettingsWindow::buildPreferencesContent()
         }
     }
     ImGui::Dummy(ImVec2(0.0f, footerTextGap));
-    CenterText(COPYRIGHT_TITLE);
+    {
+        const float titleRowY = ImGui::GetCursorPosY();
+        CenterText(COPYRIGHT_TITLE);
+        const float afterTitleY = ImGui::GetCursorPosY();
+        const float estBadgeW = (mImGeeBadgeW > 10.0f) ? mImGeeBadgeW : std::round(126.0f * zoom);
+        const float rightX = ImGui::GetWindowContentRegionMax().x - estBadgeW;
+        if (rightX > ImGui::GetWindowWidth() * 0.56f)
+        {
+            ImGui::SetCursorPos(ImVec2(rightX, titleRowY));
+            ImGui::ImGeeBadge("##xraas_imgee_badge");
+            mImGeeBadgeW = ImGui::GetItemRectSize().x;
+        }
+        ImGui::SetCursorPosY(afterTitleY);
+    }
     CenterText(COPYRIGHT1);
     CenterText(COPYRIGHT2);
 
