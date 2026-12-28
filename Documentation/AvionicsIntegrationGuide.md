@@ -35,7 +35,7 @@ When the ND alert is to be removed from the display, X-RAAS sets `xraas/ND_alert
 ## 3. GPWS integration
 In the real avionics suite, RAAS is a software function of the EGPWS computer. As such, the EGPWS can do things such as override or disable certain or all RAAS annunciations. For X-RAAS, this facility is available through the following set of datarefs (all datarefs in this table are integer datarefs):
 
-<!-- table-preset: cols=380,370 -->
+<!-- table-preset: cols="380,370" -->
 | **Name** | **Description** |
 | :--- | :--- |
 | `xraas/override/GPWS_prio` | Setting to 1 or 0 enables or disables the use of the `xraas/override/GPWS_prio_act` dataref. |
@@ -52,7 +52,7 @@ All these datarefs are automatically reset by X-RAAS back to '0' after an X-RAAS
 ## 4. Approach speed monitor
 During approach, X-RAAS can monitor the aircraft's speed in relation to its position from the runway threshold and check if the aircraft is exceeding the pre-determined approach speed set in the FMS at stabilized approach check gates. To set this approach speed, use the following integer datarefs:
 
-<!-- table-preset: cols=340,410 -->
+<!-- table-preset: cols="340,410" -->
 | **Name** | **Description** |
 | :--- | :--- |
 | `xraas/override/Vapp` | Setting to '1' or '0' enables or disables the use of the `xraas/override/Vapp_act` dataref. |
@@ -70,7 +70,7 @@ X-RAAS checks flaps settings in two monitors:
 
 The default behavior is to use an upper and lower flaps setting gate for the takeoff flaps check and only a lower gate for the landing flaps check. Naturally, these are rather imprecise so as to allow for meaningful defaults, assuming no tuning for a specific aircraft. However, if your aircraft simulates an FMS where the flaps setting can be made explicitly by the pilot, you can tell X-RAAS *exactly* which flaps setting it should expect to see in either of these cases, using the datarefs in the table below. X-RAAS will then issue caution annunciations if it detects a flaps setting that deviates in any way from the value set in the datarefs.
 
-<!-- table-preset: cols=400,350 -->
+<!-- table-preset: cols="400,350" -->
 | **Name** | **Description** |
 | :--- | :--- |
 | `xraas/override/takeoff_flaps` | Setting to '1' or '0' enables or disables the use of the `takeoff_flaps_min_act` and `takeoff_flaps_max_act` datarefs. |
@@ -130,7 +130,7 @@ This section describes how X-RAAS encodes visual alert messages into the `xraas/
 
 The message is encoded as a binary integer in native byte order. This is broken down into multiple bitfields:
 
-<!-- table-preset: cols=85,665 -->
+<!-- table-preset: cols="85,665" -->
 | **Bits** | **Description** |
 | :--- | :--- |
 | 0 - 5 | **Message type**<br/> Valid values:<br/><br/>**0:** no message present<br/>**1:** 'FLAPS' message<br/>**2:** 'TOO HIGH' message<br/>**3:** 'TOO FAST' message<br/>**4:** 'UNSTABLE' message<br/>**5:** 'TAXIWAY' message<br/>**6:** 'SHORT RUNWAY' message<br/>**7:** 'ALTM SETTING' message<br/>**8:** 'APP' message<br/>**9:** 'ON' message<br/>**10:** 'LONG LANDING' message<br/>**11:** 'DEEP LANDING' message<br/><br/>Message types 8 and 9 ('APP' and 'ON' messages) also fill the bitfields for the runway ID, runway ID suffix and distance available. |
@@ -143,7 +143,7 @@ The message is encoded as a binary integer in native byte order. This is broken 
 
 ### A.2 Sample message encodings
 
-<!-- table-preset: cols=125,380,245 -->
+<!-- table-preset: cols="125,380,245" -->
 | **Dataref value** | **Description** | **ND Display** |
 | :--- | :--- | :--- |
 | `0x00000041` | Amber 'FLAPS' message | **Amber caution:** `FLAPS` |

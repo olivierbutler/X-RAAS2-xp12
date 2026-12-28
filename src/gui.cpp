@@ -1591,7 +1591,7 @@ void SettingsWindow::buildPreferencesContent()
             ImGui::Markdown::TextWrapped(
                 "X-RAAS loads configuration files from **most specific to least specific** "
                 "(only the currently active scope and more-specific overrides can be saved):\n\n"
-                "<!-- table: borderless noheader cols=86,304 -->\n"
+                "<!-- table: borderless noheader cols=\"86,304\" -->\n"
                 "| Scope | Precedence |\n"
                 "|---:|:---|\n"
                 "| <badge=#1e5f99>AIRLINE</badge> | Highest -- applies only to the current livery. |\n"
