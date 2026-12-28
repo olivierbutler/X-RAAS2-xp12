@@ -540,7 +540,10 @@ void SettingsWindow::Tooltip(const char *tip)
 {
     if (tip && tip[0] != '\0')
     {
+        // Isolate tooltip tables from outer layout tables' wide CellPadding.x (8-12px)
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3.0f, 2.0f));
         ImGui::TimedTooltip::Markdown::Text("%s", tip);
+        ImGui::PopStyleVar();
     }
 }
 
@@ -775,7 +778,9 @@ void SettingsWindow::buildPreferencesContent()
                 : "### Adjust Slider\n<!-- table: borderless noheader cols=\"86,250\" -->\n| Action | Effect |\n|---:|:---|\n| **Drag** | Slide horizontally |\n| " EDIT_MOD_KEY " | Type exact value |\n\n<small>_Mouse wheel is currently scrolling this pane; enlarge the window to enable wheel stepping._</small>";
         }
 #undef EDIT_MOD_KEY
+        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3.0f, 2.0f));
         ImGui::TimedTooltip::TextMDProxy(id, overTrack, "%s", hint);
+        ImGui::PopStyleVar();
     };
 
 #define SLIDER_FLOAT(var, label, tool_tip, format, def_val, min, max, multiplier) \
@@ -1054,11 +1059,13 @@ void SettingsWindow::buildPreferencesContent()
                         ImGui::EndDisabled();
                         ImGui::Unindent(std::round(12.0f * zoom));
 
+                        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3.0f, 2.0f));
                         ImGui::TimedTooltip::TextMDProxy(
                             ImGui::GetID("##voice_gender_tip"), lblHov || ctlHov || tagHov, "%s",
                             ttsActive
                                 ? "### Annunciation Voice Gender\n_Unavailable while_ ***Use Text-To-Speech*** _is enabled -- OS text-to-speech always uses your operating system's voice._"
                                 : voice_female_tooltip);
+                        ImGui::PopStyleVar();
                     }
 
                     // Long vs. deep landing callout: segmented ToggleButtons + live audio preview
@@ -1409,8 +1416,10 @@ void SettingsWindow::buildPreferencesContent()
                                     !popupOpen && (rMax.x - resetZoneW > rMin.x) &&
                                     ImGui::IsMouseHoveringRect(rMin, ImVec2(rMax.x - resetZoneW, rMax.y)) &&
                                     ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+                                ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3.0f, 2.0f));
                                 ImGui::TimedTooltip::TextMDProxy(ImGui::GetID("##nd_alert_filter_closed_tip"),
                                                                  overClosedCombo, "%s", nd_alert_filter_tooltip);
+                                ImGui::PopStyleVar();
                             }
                         }
                         INPUT_TEXT_WITH_RESET(nd_alert_overlay_font, "Overlay font file",

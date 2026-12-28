@@ -36,9 +36,9 @@ extern "C" {
 
 #define	TIP_ONOFF(title, on_desc, off_desc) \
 	"### " title "\n" \
-	"<!-- table: borderless noheader cols=\"34,340\" -->\n" \
+	"<!-- table: borderless noheader cols=\"31,340\" -->\n" \
 	"| State | Meaning |\n" \
-	"|---:|:---|\n" \
+	"|---|---|\n" \
 	"| <pill=#2e7d32> ON </pill> | " on_desc " |\n" \
 	"| <pill=#607d8b>OFF</pill> | " off_desc " |"
 
@@ -261,9 +261,9 @@ static const char *openal_shared_tooltip =
 
 static const char *voice_female_tooltip =
     "### Annunciation Voice Gender\n"
-    "<!-- table: borderless noheader cols=\"50,320\" -->\n"
+    "<!-- table: borderless noheader cols=\"48,320\" -->\n"
     "| Voice | Meaning |\n"
-    "|---:|:---|\n"
+    "|---|---|\n"
     "| <badge=#3a4756>Male</badge> | Use the **male** recorded voice set. |\n"
     "| <badge=#3a4756>Female</badge> | Use the **female** recorded voice set. |\n\n"
     "<small>_Click or use the mouse wheel to switch. Ignored when_ ***Use Text-To-Speech*** _is enabled._</small>";
@@ -383,9 +383,9 @@ static const char *max_takeoff_flap_tooltip =
 
 static const char *nd_alert_filter_tooltip =
     "### Visual Alert Severity Filter\n"
-    "<!-- table: borderless noheader cols=\"46,320\" -->\n"
+    "<!-- table: borderless noheader cols=\"44,320\" -->\n"
     "| Mode | Alerts Displayed |\n"
-    "|---:|:---|\n"
+    "|---|---|\n"
     "| <badge=#1e5f99> ALL </badge> | Show all alerts _(routine, non-routine, and caution)_. |\n"
     "| <badge=#b86e00>NON-R</badge> | Show non-routine and caution alerts only. |\n"
     "| <badge=#c62828>CAUT</badge> | Show caution alerts only. |"
@@ -400,9 +400,9 @@ static const char *nd_alert_overlay_font_size_tooltip =
 
 static const char *say_deep_landing_tooltip =
     "### Long vs. Deep Landing Phraseology\n"
-    "<!-- table: borderless noheader cols=\"96,270\" -->\n"
+    "<!-- table: borderless noheader cols=\"92,270\" -->\n"
     "| Phrase | Meaning |\n"
-    "|---:|:---|\n"
+    "|---|---|\n"
     "| <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> | Announce late touchdowns as **LONG LANDING**. |\n"
     "| <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> | Announce late touchdowns as **DEEP LANDING**. |\n\n"
     "_Note: this only changes the spoken phrase; use the Monitor Settings tab to enable or disable the monitor._"
@@ -412,9 +412,9 @@ static const char *say_deep_landing_tooltip =
 static const char *auto_disable_notify_tooltip =
     "### Auto-Inhibit Notification\n"
     "When the loaded aircraft does not meet minimum requirements, X-RAAS can display a brief notice explaining why it auto-inhibited.\n\n"
-    "<!-- table: borderless noheader cols=\"34,340\" -->\n"
+    "<!-- table: borderless noheader cols=\"31,340\" -->\n"
     "| State | Meaning |\n"
-    "|---:|:---|\n"
+    "|---|---|\n"
     "| <pill=#2e7d32> ON </pill> | Display the auto-inhibit notification. |\n"
     "| <pill=#607d8b>OFF</pill> | Stay silent when auto-inhibited. |"
     MAN_REF("5.1");
