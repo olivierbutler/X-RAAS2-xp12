@@ -342,6 +342,25 @@ bool XPImgWindowInit() {
 		ImGui::TimedTooltip::SetDefaultTooltipConfig(&s_tipCfg);
 	}
 
+#if defined(IMGEE_USER_GUIDE_BRANDING_DEFINED)
+	{
+		ImGui::ImGeeUserGuideBranding branding;
+		branding.product_name = "X-RAAS2";
+		branding.custom_section_md =
+			"## X-RAAS2 Tips\n\n"
+			"- **In-sim Manuals:** Open the searchable **X-RAAS 2.8 User Manual** or "
+			"**Avionics Integration Guide** anytime via **Plugins > X-RAAS > View Documentation** "
+			"or the **User Manual** button in the Configuration footer.\n"
+			"- **Pop-Up Alert Overlay:** Drag any X-RAAS visual alert anywhere on screen to park it, "
+			"or right-click (or click <icon gear />) to resize or reset its position -- your layout "
+			"persists automatically in `Output/preferences/X-RAAS-ui.prf`.\n"
+			"- **Live Speech & Volume Previews:** Use the speaker button next to "
+			"**LONG LANDING / DEEP LANDING** (Tab 1) or adjust **Audio volume** (Tab 3) to hear "
+			"live previews of your current voice settings before saving.";
+		ImGui::SetImGeeUserGuideBranding(branding);
+	}
+#endif
+
 	XPImgWindow::fontChinese = LoadFontWithFallback(
 		GetXPlanePath() + CN_WND_STANDARD_FONT, "", static_cast<float>(WND_FONT_SIZE), chineseRanges);
 	if (!XPImgWindow::fontChinese) {
@@ -352,6 +371,9 @@ bool XPImgWindowInit() {
 }
 
 void XPImgWindowCleanup() {
+#if defined(IMGEE_USER_GUIDE_BRANDING_DEFINED)
+	ImGui::ClearImGeeUserGuideBranding();
+#endif
 	ImGui::ClearFontRoles();
 #if defined(IMGUI_VERSION_NUM) && (IMGUI_VERSION_NUM >= 19200)
 	if (ImGui::GetCurrentContext() != nullptr) {
