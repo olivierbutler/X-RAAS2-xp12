@@ -1799,7 +1799,6 @@ void SettingsWindow::buildPreferencesContent()
         {
             ImGui::TextUnformatted(TOOLTIP_HINT);
         }
-        const float afterBottomY = ImGui::GetCursorPosY();
         if (rightX > ImGui::GetWindowWidth() * 0.50f)
         {
             const float textH = ImGui::GetTextLineHeight();
@@ -1810,7 +1809,6 @@ void SettingsWindow::buildPreferencesContent()
             mImGeeBadgeW = bsz.x;
             mImGeeBadgeH = bsz.y;
         }
-        ImGui::SetCursorPosY(afterBottomY);
     }
 
     ImGui::PopStyleVar(3);
