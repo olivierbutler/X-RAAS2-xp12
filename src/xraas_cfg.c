@@ -60,77 +60,81 @@ const char *const monitor_conf_keys[NUM_MONITORS] = {
 };
 
 static void
-reset_config(xraas_state_t *state)
+init_default_config(xraas_state_config_t *cfg)
 {
-	memset(&state->config, 0, sizeof (state->config));
+	memset(cfg, 0, sizeof (*cfg));
 
 	/*
 	 * No need to set B_FALSE/zero values here, since the config has
 	 * already been bzero'ed.
 	 */
-	state->config.enabled = B_TRUE;
-	state->config.min_engines = 2;
-	state->config.min_mtow = 5700;
-	state->config.auto_disable_notify = B_TRUE;
-	state->config.startup_notify = B_TRUE;
-	state->config.use_imperial = B_TRUE;
-	state->config.voice_female = B_TRUE;
-	state->config.voice_volume = 1.0;
-	state->config.min_takeoff_dist = 1000;
-	state->config.min_landing_dist = 800;
-	state->config.min_rotation_dist = 400;
-	state->config.min_rotation_angle = 3;
-	state->config.stop_dist_cutoff = 1600;
-	state->config.min_landing_flap = 0.5;
-	state->config.min_takeoff_flap = 0.1;
-	state->config.max_takeoff_flap = 0.75;
-	state->config.on_rwy_warn_initial = 60;
-	state->config.on_rwy_warn_repeat = 120;
-	state->config.on_rwy_warn_max_n = 3;
-	state->config.gpa_limit_mult = 2;
-	state->config.gpa_limit_max = 8;
-	state->config.disable_ext_view = B_TRUE;
-	state->config.speak_units = B_TRUE;
-	state->config.long_land_lim_abs = 610;	/* 2000 feet */
-	state->config.long_land_lim_fract = 0.25;
-	state->config.nd_alert_filter = ND_ALERT_ROUTINE;
+	cfg->enabled = B_TRUE;
+	cfg->min_engines = 2;
+	cfg->min_mtow = 5700;
+	cfg->auto_disable_notify = B_TRUE;
+	cfg->startup_notify = B_TRUE;
+	cfg->use_imperial = B_TRUE;
+	cfg->voice_female = B_TRUE;
+	cfg->voice_volume = 1.0;
+	cfg->min_takeoff_dist = 1000;
+	cfg->min_landing_dist = 800;
+	cfg->min_rotation_dist = 400;
+	cfg->min_rotation_angle = 3;
+	cfg->stop_dist_cutoff = 1600;
+	cfg->min_landing_flap = 0.5;
+	cfg->min_takeoff_flap = 0.1;
+	cfg->max_takeoff_flap = 0.75;
+	cfg->on_rwy_warn_initial = 60;
+	cfg->on_rwy_warn_repeat = 120;
+	cfg->on_rwy_warn_max_n = 3;
+	cfg->gpa_limit_mult = 2;
+	cfg->gpa_limit_max = 8;
+	cfg->disable_ext_view = B_TRUE;
+	cfg->speak_units = B_TRUE;
+	cfg->long_land_lim_abs = 610;	/* 2000 feet */
+	cfg->long_land_lim_fract = 0.25;
+	cfg->nd_alert_filter = ND_ALERT_ROUTINE;
 #if	ACF_TYPE != FF_A320_ACF_TYPE
-	state->config.nd_alerts_enabled = B_TRUE;
-	state->config.nd_alert_overlay_enabled = B_TRUE;
+	cfg->nd_alerts_enabled = B_TRUE;
+	cfg->nd_alert_overlay_enabled = B_TRUE;
 #endif	/* ACF_TYPE != FF_A320_ACF_TYPE */
-	state->config.nd_alert_timeout = 7;
-	strlcpy(state->config.nd_alert_overlay_font,
+	cfg->nd_alert_timeout = 7;
+	strlcpy(cfg->nd_alert_overlay_font,
 	    ND_alert_overlay_default_font,
-	    sizeof (state->config.nd_alert_overlay_font));
-	state->config.nd_alert_overlay_font_size =
+	    sizeof (cfg->nd_alert_overlay_font));
+	cfg->nd_alert_overlay_font_size =
 	    ND_alert_overlay_default_font_size;
 
 	for (int i = 0; i < NUM_MONITORS; i++) {
-		state->config.monitors[i] = B_TRUE;
+		cfg->monitors[i] = B_TRUE;
 #if	ACF_TYPE == FF_A320_ACF_TYPE
 		if (i == ON_RWY_FLAP_MON)
-			state->config.monitors[i] = B_FALSE;
+			cfg->monitors[i] = B_FALSE;
 #endif	/* ACF_TYPE == FF_A320_ACF_TYPE */
 	}
 
 	/* The QFE monitor is the exception - off by default */
-	state->config.monitors[ALTM_QFE_MON] = B_FALSE;
+	cfg->monitors[ALTM_QFE_MON] = B_FALSE;
 
-	memset(&xraas_debug_config, 0, sizeof (xraas_debug_config));
-
-	strlcpy(state->config.GPWS_priority_dataref,
+	strlcpy(cfg->GPWS_priority_dataref,
 	    "sim/cockpit2/annunciators/GPWS",
-	    sizeof (state->config.GPWS_priority_dataref));
-	strlcpy(state->config.GPWS_inop_dataref,
+	    sizeof (cfg->GPWS_priority_dataref));
+	strlcpy(cfg->GPWS_inop_dataref,
 	    "sim/cockpit/warnings/annunciators/GPWS",
-	    sizeof (state->config.GPWS_inop_dataref));
-
+	    sizeof (cfg->GPWS_inop_dataref));
 
 #if	ACF_TYPE == FF_A320_ACF_TYPE
 	/* Tuned defaults for the A320 */
-	state->config.min_landing_dist = 1100;
-	state->config.min_takeoff_dist = 1500;
+	cfg->min_landing_dist = 1100;
+	cfg->min_takeoff_dist = 1500;
 #endif	/* FF_A320_ACF_TYPE */
+}
+
+static void
+reset_config(xraas_state_t *state)
+{
+	init_default_config(&state->config);
+	memset(&xraas_debug_config, 0, sizeof (xraas_debug_config));
 }
 
 static void
@@ -143,7 +147,7 @@ reset_state(xraas_state_t *state)
 }
 
 static void
-process_conf(xraas_state_t *state, conf_t *conf)
+apply_conf_to_config(xraas_state_config_t *cfg, conf_t *conf)
 {
 	const char *str;
 
@@ -151,9 +155,9 @@ process_conf(xraas_state_t *state, conf_t *conf)
 	do { \
 		/* first try the new name, then the old one */ \
 		if (!conf_get_ ## type(conf, #varname, \
-		    &state->config.varname)) \
+		    &cfg->varname)) \
 			(void) conf_get_ ## type(conf, "raas_" #varname, \
-			    &state->config.varname); \
+			    &cfg->varname); \
 	} while (0)
 	CONF_GET(b, enabled);
 	CONF_GET(b, allow_helos);
@@ -195,8 +199,8 @@ process_conf(xraas_state_t *state, conf_t *conf)
 	CONF_GET(i, nd_alert_timeout);
 	CONF_GET(b, debug_graphical);
 	if (conf_get_str(conf, "nd_alert_overlay_font", &str)) {
-		strlcpy(state->config.nd_alert_overlay_font, str,
-		    sizeof (state->config.nd_alert_overlay_font));
+		strlcpy(cfg->nd_alert_overlay_font, str,
+		    sizeof (cfg->nd_alert_overlay_font));
 	}
 	CONF_GET(i, nd_alert_overlay_font_size);
 #undef	CONF_GET
@@ -207,26 +211,31 @@ process_conf(xraas_state_t *state, conf_t *conf)
 			continue;
 #endif	/* ACF_TYPE == FF_A320_ACF_TYPE */
 		if (conf_get_b(conf, monitor_conf_keys[i],
-		    &state->config.monitors[i])) {
+		    &cfg->monitors[i])) {
 			int l = strlen(monitor_conf_keys[i]) + 6;
 			char buf[l];
 			snprintf(buf, l, "raas_%s", monitor_conf_keys[i]);
 			(void) conf_get_b(conf, buf,
-			    &state->config.monitors[i]);
+			    &cfg->monitors[i]);
 		}
 	}
 
-	if (conf_get_b(conf, "openal_shared", &state->config.openal_shared))
-		snd_sys_set_shared(state->config.openal_shared);
-	else
-		snd_sys_set_shared(B_FALSE);
+	if (!conf_get_b(conf, "openal_shared", &cfg->openal_shared))
+		cfg->openal_shared = B_FALSE;
 
 	if (conf_get_str(conf, "gpws_prio_dr", &str))
-		strlcpy(state->config.GPWS_priority_dataref, str,
-		    sizeof (state->config.GPWS_priority_dataref));
+		strlcpy(cfg->GPWS_priority_dataref, str,
+		    sizeof (cfg->GPWS_priority_dataref));
 	if (conf_get_str(conf, "gpws_inop_dr", &str))
-		strlcpy(state->config.GPWS_inop_dataref, str,
-		    sizeof (state->config.GPWS_inop_dataref));
+		strlcpy(cfg->GPWS_inop_dataref, str,
+		    sizeof (cfg->GPWS_inop_dataref));
+}
+
+static void
+process_conf(xraas_state_t *state, conf_t *conf)
+{
+	apply_conf_to_config(&state->config, conf);
+	snd_sys_set_shared(state->config.openal_shared);
 
 #define	CONF_GET_DEBUG(value) \
 	conf_get_i(conf, "debug_" #value, &xraas_debug_config.value)
@@ -328,4 +337,70 @@ load_configs(xraas_state_t *state)
 load_config_error:
 	state->config.cfg_type = -1;
 	return(B_FALSE);
+}
+
+static bool_t
+preview_apply_file(xraas_state_config_t *cfg, const char *cfgname,
+    conf_target_t target, bool_t apply, bool_t *out_exists)
+{
+	if (out_exists != NULL)
+		*out_exists = B_FALSE;
+	if (cfgname == NULL || cfgname[0] == '\0')
+		return (B_TRUE);
+
+	FILE *fp = fopen(cfgname, "r");
+	if (fp == NULL)
+		return (B_TRUE);
+
+	if (out_exists != NULL)
+		*out_exists = B_TRUE;
+
+	if (apply) {
+		int errline = 0;
+		conf_t *conf = conf_read(fp, &errline);
+		if (conf == NULL) {
+			fclose(fp);
+			return (B_FALSE);
+		}
+		apply_conf_to_config(cfg, conf);
+		cfg->cfg_type = target;
+		conf_free(conf);
+	}
+	fclose(fp);
+	return (B_TRUE);
+}
+
+bool_t
+xraas_preview_config_stack(xraas_state_config_t *out_cfg,
+    bool_t include_global, bool_t include_aircraft, bool_t include_livery,
+    bool_t *out_has_global, bool_t *out_has_aircraft, bool_t *out_has_livery)
+{
+	bool_t ok = B_TRUE;
+
+	ASSERT(out_cfg != NULL);
+	init_default_config(out_cfg);
+	out_cfg->cfg_type = -1;
+
+#ifndef	XRAAS_IS_EMBEDDED
+	{
+		char *glob_path = mkpathname(xraas_prefsdir, "X-RAAS.cfg", NULL);
+		if (!preview_apply_file(out_cfg, glob_path, CONFIG_TARGET_GLOBAL,
+		    include_global, out_has_global))
+			ok = B_FALSE;
+		free(glob_path);
+	}
+#else
+	if (out_has_global != NULL)
+		*out_has_global = B_FALSE;
+#endif
+	if (!preview_apply_file(out_cfg, xraas_cfg_acf_fullpath,
+	    CONFIG_TARGET_AIRCRAFT, include_aircraft, out_has_aircraft))
+		ok = B_FALSE;
+	if (!preview_apply_file(out_cfg, xraas_cfg_liv_fullpath,
+	    CONFIG_TARGET_LIVERY, include_livery, out_has_livery))
+		ok = B_FALSE;
+
+	if (out_cfg->cfg_type == -1)
+		out_cfg->cfg_type = CONFIG_TARGET_GLOBAL;
+	return (ok);
 }
