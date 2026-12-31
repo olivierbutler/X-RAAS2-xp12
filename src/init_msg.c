@@ -107,8 +107,13 @@ log_init_msg(bool_t display, int timeout, const char *man_sect,
 	if (display) {
 		xraas_toast_severity_t sev =
 		    classify_init_msg_severity(msg, man_sect);
-		const int prio = (sev == XRAAS_TOAST_ERROR) ? 10 :
-		    (sev == XRAAS_TOAST_WARNING ? 5 : 1);
+		/*
+		 * Keep user-visible init/save/reload confirmations at priority >= 10
+		 * so an active lower/demo alert toast never suppresses them via
+		 * ToastManager's priority gating.
+		 */
+		const int prio = (sev == XRAAS_TOAST_ERROR) ? 12 :
+		    (sev == XRAAS_TOAST_WARNING ? 11 : 10);
 		const float dur = (timeout > 0) ? (float)timeout : 6.0f;
 
 		toast_overlay_post(

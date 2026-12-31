@@ -713,12 +713,25 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
                 "The **default livery** does not support Airline-level configuration files.\n\n"
                 "Currently inheriting from " + fallbackLabel + ".";
         }
+        else if (!isActiveScope)
+        {
+            const char *activeScopeName =
+                (config.cfg_type == CONFIG_TARGET_LIVERY)
+                    ? "Airline"
+                    : ((config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? "Aircraft" : "Global");
+            mResetPreviewIntroMd =
+                "No **" + std::string(scopeName) + "** configuration file exists on disk" +
+                (fileRelPath.empty() ? "." : (" (`" + fileRelPath + "`).")) +
+                "\n\nNothing to reset -- **" + std::string(scopeName) + "** uses " +
+                fallbackLabel + " whenever no higher-priority **" +
+                std::string(activeScopeName) + "** override is active.";
+        }
         else
         {
             mResetPreviewIntroMd =
                 "No **" + std::string(scopeName) + "** configuration file exists on disk" +
                 (fileRelPath.empty() ? "." : (" (`" + fileRelPath + "`).")) +
-                "\n\nNothing to reset -- X-RAAS is already using " + fallbackLabel + ".";
+                "\n\nNothing to reset -- X-RAAS is currently using " + fallbackLabel + ".";
         }
         if (isActiveScope)
         {
