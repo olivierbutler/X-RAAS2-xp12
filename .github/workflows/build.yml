@@ -334,22 +334,22 @@ jobs:
           python3 -m pip install --quiet reportlab pillow pypdf
           VER="$(git describe --abbrev=0 --tags 2>/dev/null || echo v2.8)"
           python3 src/ImgWindow/contrib/ImGee/tools/generate_manual.py \
-            --output "Documentation/X-RAAS2_User_Manual.pdf" \
+            --output "Documentation/UserManual.pdf" \
             --title "X-RAAS 2.8 User Manual" \
             --subtitle "Runway Awareness and Advisory System for X-Plane -- ${VER}" \
             --header "X-RAAS2 User Manual -- ${VER}" \
             --footer "X-RAAS2 for X-Plane -- S. Kiselkov & O. Butler" \
-            "Documentation/X-RAAS2_User_Manual.md"
+            "Documentation/md/UserManual.md"
           python3 src/ImgWindow/contrib/ImGee/tools/generate_manual.py \
             --output "Documentation/AvionicsIntegrationGuide.pdf" \
             --title "X-RAAS 2 Avionics Integration Guide" \
             --subtitle "Developer & Cockpit Builder Reference -- ${VER}" \
             --header "X-RAAS2 Avionics Integration Guide -- ${VER}" \
             --footer "X-RAAS2 for X-Plane -- S. Kiselkov & O. Butler" \
-            "Documentation/AvionicsIntegrationGuide.md"
+            "Documentation/md/AvionicsIntegrationGuide.md"
           python3 - <<'EOF'
           import sys, pypdf
-          for path in ("Documentation/X-RAAS2_User_Manual.pdf", "Documentation/AvionicsIntegrationGuide.pdf"):
+          for path in ("Documentation/UserManual.pdf", "Documentation/AvionicsIntegrationGuide.pdf"):
               r = pypdf.PdfReader(path)
               print(f"Verified {path}: {len(r.pages)} pages, {len(r.outline)} outline entries")
               assert len(r.pages) >= 2, f"{path} unexpectedly short"
@@ -366,7 +366,7 @@ jobs:
           mkdir -p X-RAAS2/Documentation/api/python \
                    X-RAAS2/Documentation/api/lua \
                    X-RAAS2/Documentation/api/c \
-                   X-RAAS2/Documentation/images \
+                   X-RAAS2/Documentation/md/images \
                    X-RAAS2/Documentation/sample-config \
                    X-RAAS2/data/fonts/Aileron \
                    X-RAAS2/data/fonts/ShareTechMono \
@@ -374,12 +374,13 @@ jobs:
                    X-RAAS2/data/msgs/male
 
           cp -p COPYING X-RAAS2/Documentation/
-          cp -p Documentation/X-RAAS2_User_Manual.md \
-                Documentation/X-RAAS2_User_Manual.pdf \
-                Documentation/AvionicsIntegrationGuide.md \
+          cp -p Documentation/UserManual.pdf \
                 Documentation/AvionicsIntegrationGuide.pdf \
                 X-RAAS2/Documentation/
-          cp -p Documentation/images/* X-RAAS2/Documentation/images/
+          cp -p Documentation/md/UserManual.md \
+                Documentation/md/AvionicsIntegrationGuide.md \
+                X-RAAS2/Documentation/md/
+          cp -p Documentation/md/images/* X-RAAS2/Documentation/md/images/
           cp -p api/COPYING X-RAAS2/Documentation/api/
           cp -p api/python/XRAAS_ND_msg_decode.py api/python/test_sample.py X-RAAS2/Documentation/api/python/
           cp -p api/lua/test_sample.lua api/lua/XRAAS_ND_msg_decode.lua X-RAAS2/Documentation/api/lua/

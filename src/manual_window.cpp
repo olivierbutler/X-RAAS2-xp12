@@ -20,6 +20,8 @@
 #include "contrib/ImgDocWindow.h"
 #include "contrib/ImgWindowPrefs.h"
 
+#include <acfutils/helpers.h>
+
 #include <memory>
 #include <string>
 
@@ -118,6 +120,27 @@ private:
 std::unique_ptr<XRaasDocWindow> g_user_manual_win;
 std::unique_ptr<XRaasDocWindow> g_avionics_guide_win;
 
+std::string resolve_doc_rel_path(const char *primaryRel, const char *legacyRel)
+{
+	if (xraas_plugindir != nullptr && xraas_plugindir[0] != '\0') {
+		char *p = mkpathname(xraas_plugindir, primaryRel, NULL);
+		const bool exists = (p != nullptr && file_exists(p, nullptr));
+		free(p);
+		if (exists) {
+			return primaryRel;
+		}
+		if (legacyRel != nullptr && legacyRel[0] != '\0') {
+			char *lp = mkpathname(xraas_plugindir, legacyRel, NULL);
+			const bool lexists = (lp != nullptr && file_exists(lp, nullptr));
+			free(lp);
+			if (lexists) {
+				return legacyRel;
+			}
+		}
+	}
+	return primaryRel;
+}
+
 XRaasDocWindow *ensure_user_manual()
 {
 	if (!g_user_manual_win) {
@@ -126,8 +149,10 @@ XRaasDocWindow *ensure_user_manual()
 		}
 		g_user_manual_win = std::make_unique<XRaasDocWindow>(
 		    "X-RAAS 2.8 User Manual",
-		    "Documentation/X-RAAS2_User_Manual.md",
-		    "Documentation/X-RAAS2_User_Manual.pdf",
+		    resolve_doc_rel_path("Documentation/md/UserManual.md",
+		                         "Documentation/X-RAAS2_User_Manual.md"),
+		    resolve_doc_rel_path("Documentation/UserManual.pdf",
+		                         "Documentation/X-RAAS2_User_Manual.pdf"),
 		    &g_user_manual_item);
 		xraas_ui_prefs().Bind("user_manual", *g_user_manual_win);
 	}
@@ -142,7 +167,8 @@ XRaasDocWindow *ensure_avionics_guide()
 		}
 		g_avionics_guide_win = std::make_unique<XRaasDocWindow>(
 		    "X-RAAS 2 Avionics Integration Guide",
-		    "Documentation/AvionicsIntegrationGuide.md",
+		    resolve_doc_rel_path("Documentation/md/AvionicsIntegrationGuide.md",
+		                         "Documentation/AvionicsIntegrationGuide.md"),
 		    "Documentation/AvionicsIntegrationGuide.pdf",
 		    &g_avionics_guide_item);
 		xraas_ui_prefs().Bind("avionics_guide", *g_avionics_guide_win);
