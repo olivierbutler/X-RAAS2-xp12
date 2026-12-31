@@ -133,7 +133,7 @@ enum
 };
 
 #define MAIN_WINDOW_W 840
-#define MAIN_WINDOW_H 608
+#define MAIN_WINDOW_H 616
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
@@ -1428,12 +1428,21 @@ void SettingsWindow::buildPreferencesContent()
 
                 // Grouped Speech section -- live preview honors current on-screen
                 // TTS, voice gender, and volume without needing to Save first.
+                // Use exact analytical height so the very first open renders at final size
+                // with zero AutoResizeY 1-frame bounce.
+                const float speechPadY = std::round(6.0f * zoom);
+                const float speechBoxH = std::ceil(
+                    speechPadY * 2.0f +
+                    ImGui::GetTextLineHeight() * 2.0f +
+                    ImGui::GetFrameHeight() * 3.0f +
+                    scaledItemSpY * 6.0f +
+                    std::round(2.0f * zoom) + 1.0f + 4.0f);
                 ImGui::Dummy(ImVec2(0.0f, std::round(4.0f * zoom)));
                 ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 5.0f);
                 ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
-                                    ImVec2(std::round(8.0f * zoom), std::round(6.0f * zoom)));
-                if (ImGui::BeginChild("##speech_box", ImVec2(-FLT_MIN, 0.0f),
-                                      ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY,
+                                    ImVec2(std::round(8.0f * zoom), speechPadY));
+                if (ImGui::BeginChild("##speech_box", ImVec2(-FLT_MIN, speechBoxH),
+                                      ImGuiChildFlags_Borders,
                                       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse))
                 {
                     ImGui::SetWindowFontScale(zoom);
@@ -2361,7 +2370,20 @@ void SettingsWindow::buildPreferencesContent()
     }
     {
         const float bottomRowY = ImGui::GetCursorPosY();
-        const float estBadgeW = (mImGeeBadgeW > 10.0f) ? mImGeeBadgeW : std::round(126.0f * zoom);
+        // Compute exact ImGeeBadge dimensions up front (matching widgets/imgui_imgee_badge.h)
+        // so both first-open Frame 1 and live zoom steps land with zero 1-frame snap.
+        float estBadgeW = 0.0f;
+        float estBadgeH = 0.0f;
+        {
+            ImGui::ImGeeBadgeDetail::ScopedAttributionFontScale badgeScope(0.88f);
+            const ImVec2 tsz = ImGui::CalcTextSize("Made with ImGee", nullptr, true);
+            const float px = std::round((std::max)(6.0f, tsz.y * 0.55f));
+            const float py = std::round((std::max)(2.0f, tsz.y * 0.24f));
+            const float isz = std::round((std::max)(10.0f, tsz.y * 0.96f));
+            const float igap = std::round((std::max)(4.0f, tsz.y * 0.36f));
+            estBadgeW = std::ceil(px * 2.0f + isz + igap + tsz.x);
+            estBadgeH = std::ceil(py * 2.0f + (std::max)(tsz.y, isz));
+        }
         const float rightX = ImGui::GetWindowContentRegionMax().x - estBadgeW;
         const float rowCenterTextW = (config_status != NULL)
                                          ? ImGui::CalcTextSize(config_status).x
@@ -2386,7 +2408,7 @@ void SettingsWindow::buildPreferencesContent()
         if (rightX > ImGui::GetWindowWidth() * 0.50f)
         {
             const float textH = ImGui::GetTextLineHeight();
-            const float badgeOffsetY = (mImGeeBadgeH > 0.0f) ? std::floor((textH - mImGeeBadgeH) * 0.5f) : -2.0f;
+            const float badgeOffsetY = std::floor((textH - estBadgeH) * 0.5f);
             ImGui::SetCursorPos(ImVec2(rightX, bottomRowY + badgeOffsetY));
             ImGui::ImGeeBadge("##xraas_imgee_badge");
             const ImVec2 bsz = ImGui::GetItemRectSize();
