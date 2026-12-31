@@ -294,6 +294,7 @@ static dr_t	input_faulted_dr;
 static bool_t plugin_conflict = B_FALSE;
 
 bool_t xraas_inited = B_FALSE;
+bool_t xraas_suppress_startup_toast = B_FALSE;
 static xraas_state_t state;
 const xraas_state_t *xraas_state = &state;
 
@@ -2418,8 +2419,9 @@ static void
 startup_complete(void)
 {
 #ifndef	XRAAS_IS_EMBEDDED
-	log_init_msg(state.config.startup_notify, STARTUP_MSG_TIMEOUT, NULL,
-	    NULL, "X-RAAS (%s): Runway Awareness OK; %s.", XRAAS2_VERSION,
+	log_init_msg(state.config.startup_notify && !xraas_suppress_startup_toast,
+	    STARTUP_MSG_TIMEOUT, NULL, NULL,
+	    "X-RAAS (%s): Runway Awareness OK; %s.", XRAAS2_VERSION,
 	    state.config.use_imperial ? "Feet" : "Meters");
 #endif	/* !XRAAS_IS_EMBEDDED */
 }

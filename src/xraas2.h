@@ -198,6 +198,7 @@ typedef struct xraas_state {
 } xraas_state_t;
 
 extern bool_t xraas_inited;
+extern bool_t xraas_suppress_startup_toast;
 extern const xraas_state_t *xraas_state;
 extern const char *xraas_xpdir;
 extern const char *xraas_prefsdir;

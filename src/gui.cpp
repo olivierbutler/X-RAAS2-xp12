@@ -35,6 +35,7 @@
 #include <XPLMDisplay.h>
 #include <XPLMGraphics.h>
 #include <XPLMMenus.h>
+#include <XPLMPlanes.h>
 #include <XPLMProcessing.h>
 #include <XPLMUtilities.h>
 #include <XPStandardWidgets.h>
@@ -2497,6 +2498,23 @@ static char *config_target2filename(conf_target_t target)
     }
 }
 
+static std::string GetCurrentAircraftName()
+{
+    char acfFile[512] = "";
+    char acfPath[512] = "";
+    XPLMGetNthAircraftModel(0, acfFile, acfPath);
+    return std::string(acfFile);
+}
+
+static void PostConfigActionToast(const char *title, const std::string &bodyMd,
+                                  xraas_toast_severity_t sev = XRAAS_TOAST_SUCCESS)
+{
+    toast_overlay_post(title, bodyMd.c_str(), sev,
+                       10, 5.5f, B_TRUE,
+                       "Click <icon close /> to dismiss",
+                       "xraas_cfg_action", B_FALSE);
+}
+
 static void save_config(xraas_state_config_t *state_config, conf_target_t target)
 {
     char *config;
@@ -2506,16 +2524,23 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
     {
         logMsg("Saving the configuration for the default livery is not supported ");
         set_config_status(save_airline_not_supported, B_TRUE);
+        PostConfigActionToast("X-RAAS Configuration",
+                              save_airline_not_supported,
+                              XRAAS_TOAST_WARNING);
         free(filename);
         return;
     }
 
+    const std::string shortPath = MakeShortRelPath(filename);
     FILE *fp = fopen(filename, "w");
     if (fp == NULL)
     {
         logMsg("Error writing configuration file %s: %s", filename,
                strerror(errno));
         set_config_status(error_writing_cfg, B_TRUE);
+        PostConfigActionToast("X-RAAS Save Failed",
+                              "Could not write `" + shortPath + "` (see `Log.txt`).",
+                              XRAAS_TOAST_ERROR);
         free(filename);
         return;
     }
@@ -2526,20 +2551,45 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
     free(config);
     free(filename);
 
+    xraas_suppress_startup_toast = B_TRUE;
     xraas_fini();
     xraas_init();
+    xraas_suppress_startup_toast = B_FALSE;
     gui_update();
 
+    const std::string acf = GetCurrentAircraftName();
     switch (target)
     {
     case CONFIG_TARGET_LIVERY:
         set_config_status(saved_airline_success, B_FALSE);
+        PostConfigActionToast(
+            "X-RAAS Configuration Saved",
+            "<badge=#1e5f99>AIRLINE</badge> Saved livery configuration (`" +
+                shortPath + "`).");
         break;
     case CONFIG_TARGET_AIRCRAFT:
         set_config_status(saved_aircraft_success, B_FALSE);
+        if (!acf.empty())
+        {
+            PostConfigActionToast(
+                "X-RAAS Configuration Saved",
+                "<badge=#2e7d32>AIRCRAFT</badge> Saved for **" + acf +
+                    "** (`" + shortPath + "`).");
+        }
+        else
+        {
+            PostConfigActionToast(
+                "X-RAAS Configuration Saved",
+                "<badge=#2e7d32>AIRCRAFT</badge> Saved aircraft configuration (`" +
+                    shortPath + "`).");
+        }
         break;
     case CONFIG_TARGET_GLOBAL:
         set_config_status(saved_global_success, B_FALSE);
+        PostConfigActionToast(
+            "X-RAAS Configuration Saved",
+            "<badge=#607d8b>GLOBAL</badge> Saved global defaults (`" +
+                shortPath + "`).");
         break;
     }
 }
@@ -2547,23 +2597,67 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
 static void reset_config(conf_target_t target)
 {
     char *filename = config_target2filename(target);
+    const std::string shortPath = MakeShortRelPath(filename);
 
     if (remove_file(filename, B_TRUE))
     {
+        xraas_suppress_startup_toast = B_TRUE;
         xraas_fini();
         xraas_init();
+        xraas_suppress_startup_toast = B_FALSE;
         gui_update();
 
+        std::string nowUsing;
+        if (xraas_state->config.cfg_type == CONFIG_TARGET_LIVERY)
+        {
+            nowUsing = "**Airline**";
+        }
+        else if (xraas_state->config.cfg_type == CONFIG_TARGET_AIRCRAFT)
+        {
+            nowUsing = "**Aircraft**";
+        }
+        else
+        {
+            char *globalFile = config_target2filename(CONFIG_TARGET_GLOBAL);
+            bool_t hasGlobal = (globalFile != NULL && globalFile[0] != '\0' &&
+                                file_exists(globalFile, NULL));
+            free(globalFile);
+            nowUsing = hasGlobal ? "**Global**" : "**Factory Defaults**";
+        }
+
+        const std::string acf = GetCurrentAircraftName();
         switch (target)
         {
         case CONFIG_TARGET_LIVERY:
             set_config_status(reset_airline_success, B_FALSE);
+            PostConfigActionToast(
+                "X-RAAS Configuration Reset",
+                "<badge=#1e5f99>AIRLINE</badge> Removed `" + shortPath +
+                    "` -- now using " + nowUsing + ".");
             break;
         case CONFIG_TARGET_AIRCRAFT:
             set_config_status(reset_aircraft_success, B_FALSE);
+            if (!acf.empty())
+            {
+                PostConfigActionToast(
+                    "X-RAAS Configuration Reset",
+                    "<badge=#2e7d32>AIRCRAFT</badge> Removed config for **" + acf +
+                        "** (`" + shortPath + "`) -- now using " + nowUsing + ".");
+            }
+            else
+            {
+                PostConfigActionToast(
+                    "X-RAAS Configuration Reset",
+                    "<badge=#2e7d32>AIRCRAFT</badge> Removed `" + shortPath +
+                        "` -- now using " + nowUsing + ".");
+            }
             break;
         case CONFIG_TARGET_GLOBAL:
             set_config_status(reset_global_success, B_FALSE);
+            PostConfigActionToast(
+                "X-RAAS Configuration Reset",
+                "<badge=#607d8b>GLOBAL</badge> Removed `" + shortPath +
+                    "` -- now using " + nowUsing + ".");
             break;
         default:
             VERIFY(0);
@@ -2572,6 +2666,9 @@ static void reset_config(conf_target_t target)
     else
     {
         set_config_status(error_reset_cfg, B_TRUE);
+        PostConfigActionToast("X-RAAS Reset Failed",
+                              "Could not remove `" + shortPath + "` (see `Log.txt`).",
+                              XRAAS_TOAST_ERROR);
     }
     free(filename);
 }
