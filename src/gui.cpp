@@ -530,8 +530,8 @@ private:
     ImVec2 mCfgHelpAnchorMax = ImVec2(0.0f, 0.0f);
     bool mResetPreviewOpen = false;
     conf_target_t mResetPreviewTarget = CONFIG_TARGET_LIVERY;
-    ImVec2 mResetPreviewAnchorMin = ImVec2(0.0f, 0.0f);
-    ImVec2 mResetPreviewAnchorMax = ImVec2(0.0f, 0.0f);
+    ImVec2 mResetPreviewAnchorMin[3] = {ImVec2(0.0f, 0.0f), ImVec2(0.0f, 0.0f), ImVec2(0.0f, 0.0f)};
+    ImVec2 mResetPreviewAnchorMax[3] = {ImVec2(0.0f, 0.0f), ImVec2(0.0f, 0.0f), ImVec2(0.0f, 0.0f)};
     std::string mResetPreviewBadge;
     std::string mResetPreviewStatus;
     ImVec4 mResetPreviewStatusBg = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
@@ -1965,10 +1965,11 @@ void SettingsWindow::buildPreferencesContent()
             {
                 ImGui::PopStyleColor(3);
             }
-            if (isOpenForThis || ImGui::IsItemClicked(ImGuiMouseButton_Left))
+            const int scopeIdx = static_cast<int>(target);
+            if (scopeIdx >= 0 && scopeIdx < 3)
             {
-                mResetPreviewAnchorMin = ImGui::GetItemRectMin();
-                mResetPreviewAnchorMax = ImGui::GetItemRectMax();
+                mResetPreviewAnchorMin[scopeIdx] = ImGui::GetItemRectMin();
+                mResetPreviewAnchorMax[scopeIdx] = ImGui::GetItemRectMax();
             }
             if (!isOpenForThis && previewTip && previewTip[0] != '\0')
             {
@@ -2215,7 +2216,26 @@ void SettingsWindow::buildPreferencesContent()
         ImGui::EndTable();
     }
 
-    if (mResetPreviewOpen)
+    // Use distinct per-scope InfoBox IDs and always notify inactive IDs with false
+    // so switching directly from one (i) button to another cleanly resets rt.was_open
+    // on the old card and gives the new card a clean invisible offscreen pre-measure.
+    static const char *const kResetPreviewIds[3] = {
+        "##xraas_reset_preview_airline",
+        "##xraas_reset_preview_aircraft",
+        "##xraas_reset_preview_global"
+    };
+    const int activePreviewIdx =
+        mResetPreviewOpen ? static_cast<int>(mResetPreviewTarget) : -1;
+    for (int idx = 0; idx < 3; idx++)
+    {
+        if (idx != activePreviewIdx)
+        {
+            bool closed = false;
+            ImGui::BeginInfoBox(kResetPreviewIds[idx], &closed,
+                                mResetPreviewAnchorMin[idx], mResetPreviewAnchorMax[idx]);
+        }
+    }
+    if (mResetPreviewOpen && activePreviewIdx >= 0 && activePreviewIdx < 3)
     {
         const ImVec4 &txtCol = ImGui::GetStyle().Colors[ImGuiCol_Text];
         const bool isLight = (0.2126f * txtCol.x + 0.7152f * txtCol.y + 0.0722f * txtCol.z) < 0.45f;
@@ -2231,8 +2251,9 @@ void SettingsWindow::buildPreferencesContent()
         ib.min_wrap_width = 360.0f;
         ib.max_wrap_width = 560.0f;
 
-        if (ImGui::BeginInfoBox("##xraas_reset_preview_infobox", &mResetPreviewOpen,
-                                mResetPreviewAnchorMin, mResetPreviewAnchorMax, ib))
+        if (ImGui::BeginInfoBox(kResetPreviewIds[activePreviewIdx], &mResetPreviewOpen,
+                                mResetPreviewAnchorMin[activePreviewIdx],
+                                mResetPreviewAnchorMax[activePreviewIdx], ib))
         {
             ImGui::MarkdownConfig mdCfg;
             if (const ImGui::MarkdownConfig *defMd = ImGui::GetDefaultMarkdownConfig())
@@ -2311,7 +2332,13 @@ void SettingsWindow::buildPreferencesContent()
         }
     }
 
-    if (mCfgHelpOpen)
+    if (!mCfgHelpOpen)
+    {
+        bool closed = false;
+        ImGui::BeginInfoBox("##xraas_cfg_scopes_infobox", &closed,
+                            mCfgHelpAnchorMin, mCfgHelpAnchorMax);
+    }
+    else
     {
         ImGui::InfoBoxConfig ib;
         ib.header.title = ICON_FA_INFO_CIRCLE " Configuration Hierarchy";
