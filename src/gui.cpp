@@ -1454,34 +1454,11 @@ void SettingsWindow::buildPreferencesContent()
                             ImGui::AttachItemCursor(ImGuiMouseCursor_Hand);
                         const bool lblHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
                         ImGui::SameLine(0.0f, std::round(8.0f * zoom));
-                        {
-                            const ImVec4 &txtCol = ImGui::GetStyle().Colors[ImGuiCol_Text];
-                            const bool isLight =
-                                (0.2126f * txtCol.x + 0.7152f * txtCol.y + 0.0722f * txtCol.z) < 0.45f;
-                            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
-                            ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-                            ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                                                  isLight ? ImVec4(0.12f, 0.44f, 0.86f, 1.0f)
-                                                          : ImVec4(0.16f, 0.48f, 0.84f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                                                  isLight ? ImVec4(0.44f, 0.64f, 0.90f, 1.0f)
-                                                          : ImVec4(0.24f, 0.44f, 0.72f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_FrameBg,
-                                                  isLight ? ImVec4(0.88f, 0.90f, 0.94f, 1.0f)
-                                                          : ImVec4(0.15f, 0.17f, 0.21f, 0.95f));
-                            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_TextDisabled,
-                                                  isLight ? ImVec4(0.12f, 0.16f, 0.22f, 1.0f)
-                                                          : ImVec4(0.82f, 0.86f, 0.92f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_Border,
-                                                  isLight ? ImVec4(0.58f, 0.65f, 0.76f, 0.90f)
-                                                          : ImVec4(0.42f, 0.50f, 0.64f, 0.75f));
-                            bool isFemale = (config.voice_female != B_FALSE);
-                            if (ImGui::ToggleButtons("##voice_gender", &isFemale, "Male", "Female"))
-                                config.voice_female = isFemale ? B_TRUE : B_FALSE;
-                            ImGui::PopStyleColor(6);
-                            ImGui::PopStyleVar(2);
-                        }
+                        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
+                        bool isFemale = (config.voice_female != B_FALSE);
+                        if (ImGui::ToggleButtons("##voice_gender", &isFemale, "Male", "Female"))
+                            config.voice_female = isFemale ? B_TRUE : B_FALSE;
+                        ImGui::PopStyleVar();
                         const bool ctlHov = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
                         bool tagHov = false;
                         if (ttsActive)
@@ -1511,37 +1488,14 @@ void SettingsWindow::buildPreferencesContent()
                         ImGui::Dummy(ImVec2(0.0f, std::round(2.0f * zoom)));
                         LabelWithTooltip("Long vs. deep landing callout:", say_deep_landing_tooltip);
 
+                        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
+                        bool isDeep = (config.say_deep_landing != B_FALSE);
+                        if (ImGui::ToggleButtons("##say_deep_landing", &isDeep,
+                                                 "LONG LANDING", "DEEP LANDING"))
                         {
-                            const ImVec4 &txtCol = ImGui::GetStyle().Colors[ImGuiCol_Text];
-                            const bool isLight =
-                                (0.2126f * txtCol.x + 0.7152f * txtCol.y + 0.0722f * txtCol.z) < 0.45f;
-                            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
-                            ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-                            ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                                                  isLight ? ImVec4(0.12f, 0.44f, 0.86f, 1.0f)
-                                                          : ImVec4(0.16f, 0.48f, 0.84f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                                                  isLight ? ImVec4(0.44f, 0.64f, 0.90f, 1.0f)
-                                                          : ImVec4(0.24f, 0.44f, 0.72f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_FrameBg,
-                                                  isLight ? ImVec4(0.88f, 0.90f, 0.94f, 1.0f)
-                                                          : ImVec4(0.15f, 0.17f, 0.21f, 0.95f));
-                            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 1.0f, 1.0f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_TextDisabled,
-                                                  isLight ? ImVec4(0.12f, 0.16f, 0.22f, 1.0f)
-                                                          : ImVec4(0.82f, 0.86f, 0.92f, 1.0f));
-                            ImGui::PushStyleColor(ImGuiCol_Border,
-                                                  isLight ? ImVec4(0.58f, 0.65f, 0.76f, 0.90f)
-                                                          : ImVec4(0.42f, 0.50f, 0.64f, 0.75f));
-                            bool isDeep = (config.say_deep_landing != B_FALSE);
-                            if (ImGui::ToggleButtons("##say_deep_landing", &isDeep,
-                                                     "LONG LANDING", "DEEP LANDING"))
-                            {
-                                config.say_deep_landing = isDeep ? B_TRUE : B_FALSE;
-                            }
-                            ImGui::PopStyleColor(6);
-                            ImGui::PopStyleVar(2);
+                            config.say_deep_landing = isDeep ? B_TRUE : B_FALSE;
                         }
+                        ImGui::PopStyleVar();
                         Tooltip(say_deep_landing_tooltip);
 
                         ImGui::SameLine(0.0f, std::round(6.0f * zoom));
