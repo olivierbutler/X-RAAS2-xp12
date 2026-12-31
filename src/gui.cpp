@@ -582,6 +582,8 @@ SettingsWindow::SettingsWindow(WndMode _mode)
     mChromeConfig.enable_glass = true;
     mChromeConfig.enable_opacity = true;
     mChromeConfig.enable_cursor_toggle = true;
+    SetUnscaledChrome(0, 64);
+    SetBaselineWindowSize(MAIN_WINDOW_W, MAIN_WINDOW_H);
 
     const bool loaded = xraas_ui_prefs().Bind("config_window", *this);
     ImGui::WindowChromeState &chrome = prefs_chrome_state();
