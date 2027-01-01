@@ -390,6 +390,7 @@ xraas_preview_config_stack(xraas_state_config_t *out_cfg,
 		free(glob_path);
 	}
 #else
+	UNUSED(include_global);
 	if (out_has_global != NULL)
 		*out_has_global = B_FALSE;
 #endif
