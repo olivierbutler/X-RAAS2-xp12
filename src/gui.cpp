@@ -136,7 +136,7 @@ enum
 };
 
 #define MAIN_WINDOW_W 840
-#define MAIN_WINDOW_H 616
+#define MAIN_WINDOW_H 584
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
