@@ -4,10 +4,10 @@
 # X-RAAS 2.8 User Manual
 
 <!-- NOTE: This Markdown (.md) file is the canonical source document used by X-RAAS2's built-in in-sim documentation viewer and PDF generator. -->
-<!-- For standalone reading outside X-Plane, please open the formatted PDF version at Documentation/X-RAAS2_User_Manual.pdf instead. -->
+<!-- For standalone reading outside X-Plane, please open the formatted PDF version at Documentation/UserManual.pdf instead. -->
 
 > [!TIP]
-> You can read and search this User Manual live inside X-Plane (in 2D, Pop-Out, or VR) from **Plugins > X-RAAS > View Documentation > User Manual (In-Sim)** or directly from the **Configuration Scopes** help card in the X-RAAS Configuration window.
+> You can read and search this User Manual live inside X-Plane (in 2D, Pop-Out, or VR) from **Plugins > X-RAAS > View Documentation > User Manual (In-Sim)**, by clicking **User Manual** in the X-RAAS Configuration window, or directly from the **Configuration Scopes** help card.
 
 ## 1. Introduction
 X-RAAS implements a simulation of the Honeywell Runway Awareness and Advisory System (RAAS) *(Note: More specifically, the [SmartRunway and SmartLanding](https://aerospace.honeywell.com/en/products/safety-and-connectivity/smartrunway-and-smartlanding) products.)*, which is itself a set of software extensions to the Enhanced Ground Proximity Warning System (EGPWS) computer. RAAS monitors the aircraft's GPS position and other sensor inputs to construct a picture of the aircraft's position relative to runways and several other threat conditions. When a potentially hazardous condition is detected, RAAS issues caution and warning aural annunciations and visual advisories. X-RAAS models most of these annunciations.
@@ -485,7 +485,7 @@ Every control on **Customize parameters** supports mouse-wheel stepping, horizon
 
 #### 5.1.4 Configuration scope buttons & utilities
 
-The footer action bar lets you save or remove configuration overrides across X-RAAS's three precedence scopes (**Airline**, **Aircraft**, and **Global**), test visual alert toasts, or inspect the active scope hierarchy. The green **ACTIVE** pill indicates which scope is currently loaded; lower-priority scopes are locked until higher-priority overrides are reset.
+The footer action bar lets you save or remove configuration overrides across X-RAAS's three precedence scopes (**Airline**, **Aircraft**, and **Global**), preview exact diffs before resetting, test visual alert toasts, or open this User Manual directly. The green **ACTIVE** pill indicates which scope is currently loaded; lower-priority scopes are locked until higher-priority overrides are reset. Clicking **Save** or **Reset** displays a scope-specific confirmation toast naming the target aircraft/scope and `.cfg` file written or removed (plus the new active fallback scope after a reset).
 
 <!-- table-preset: cols="190,622" -->
 | **Control** | **Action** |
@@ -493,11 +493,11 @@ The footer action bar lets you save or remove configuration overrides across X-R
 | **Save Airline** | Save current settings to the active livery's configuration file (highest precedence). See section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading). |
 | **Save Aircraft** | Save current settings to the loaded aircraft's configuration file (applies to all liveries without an Airline override). See section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading). |
 | **Save Global** | Save current settings as the global fallback default for all compatible aircraft *(omitted in aircraft-embedded packages)*. See section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading). |
-| **Reset Airline** | Remove the active livery's configuration file and fall back to the Aircraft or Global scope. |
-| **Reset Aircraft** | Remove the loaded aircraft's configuration file and fall back to the Global scope (unlocking **Save Global** / **Reset Global**). |
-| **Reset Global** | Remove the global configuration file and restore factory defaults *(omitted in aircraft-embedded packages; aircraft-specific configs remain unaffected)*. |
+| **Reset Airline / Aircraft / Global** | Remove the corresponding configuration file and fall back to the next lower scope (or factory defaults). |
+| **`(i)` Reset Preview** | Located beside each **Reset** button -- opens an interactive diff card inspecting that `.cfg` file on disk and listing every setting that would change if you click **Reset** (without modifying any files). |
 | **Test Alert Toast** | Cycle through sample Advisory, Caution, Warning, and Status toast notifications so you can preview placement and styling live. |
 | **Configuration Scopes** | Open an interactive reference card summarizing the **Airline > Aircraft > Global** precedence hierarchy with a direct link to this chapter. |
+| **User Manual** | Open or focus this searchable in-sim User Manual window directly from the Configuration panel. |
 
 ### 5.2 Text-based configuration
 The text-based configuration file is called `X-RAAS.cfg`. A sample file is provided in the `sample-config` folder in the X-RAAS distribution package. You can open it up in any text editor such as Notepad or TextEdit. Please note, that the file must first be moved to a different folder if you want to use it (see section [5.3 Configuration storage and loading](#53-configuration-storage-and-loading)). The configuration file is simply a set of lines in the following format:
@@ -589,13 +589,14 @@ X-RAAS was written by Sašo Kiselkov. You can contact the author at:
 [skiselkov@gmail.com](mailto:skiselkov@gmail.com)
 
 ### 8.2 Acknowledgements
-The X-RAAS project would like to thank the following people for their valuable help in testing, reporting bugs and suggesting improvements to X-RAAS.
+The X-RAAS project would like to thank the following people for their valuable help in testing, reporting bugs, modernizing, and improving X-RAAS:
 
 - Chris Hargreaves
 - Jean Joubert
 - Kyle Madore
 - Pascal "[hectopascal](https://www.youtube.com/channel/UCg7RwFfTBq19oIxUkjuo_Ig)" Reichel
-- Olivier Butler [v2.3+ builds]
+- Olivier Butler (`@olivierbutler`) -- X-Plane 12 maintenance & v2.3+ builds
+- Steven L. Goldberg (`@slgoldberg`) -- X-Plane 12 Panel Graphics migration (`ImgWindow v2` / `ImGee` / `DynaXPLM`), redesigned Configuration & Toast UI, live audio previews, Reset Preview cards, dual-target Markdown/PDF in-sim manuals, and unified CMake + 3-OS CI
 
 ### 8.3 Versions history
 - 2.8 Fix xp crashes at exit on linux platform

@@ -24,6 +24,7 @@
  */
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <errno.h>
@@ -32,6 +33,7 @@
 #include <string>
 #include <vector>
 
+#include <XPLMDataAccess.h>
 #include <XPLMDisplay.h>
 #include <XPLMGraphics.h>
 #include <XPLMMenus.h>
@@ -219,6 +221,40 @@ static const char *FormatAlertFilterName(int filterVal)
     default:
         return "ALL";
     }
+}
+
+static std::string GetCurrentAircraftName()
+{
+    static bool sUiNameDrChecked = false;
+    static XPLMDataRef sUiNameDr = nullptr;
+    if (!sUiNameDrChecked)
+    {
+        sUiNameDr = XPLMFindDataRef("sim/aircraft/view/acf_ui_name");
+        sUiNameDrChecked = true;
+    }
+    if (sUiNameDr != nullptr)
+    {
+        char buf[256] = "";
+        int n = XPLMGetDatab(sUiNameDr, buf, 0, static_cast<int>(sizeof(buf) - 1));
+        if (n > 0)
+        {
+            if (n >= static_cast<int>(sizeof(buf)))
+                n = static_cast<int>(sizeof(buf) - 1);
+            buf[n] = '\0';
+            const char *s = buf;
+            while (*s && std::isspace(static_cast<unsigned char>(*s)))
+                ++s;
+            const char *e = s + strlen(s);
+            while (e > s && std::isspace(static_cast<unsigned char>(*(e - 1))))
+                --e;
+            if (e > s)
+                return std::string(s, static_cast<size_t>(e - s));
+        }
+    }
+    char acfFile[512] = "";
+    char acfPath[512] = "";
+    XPLMGetNthAircraftModel(0, acfFile, acfPath);
+    return std::string(acfFile);
 }
 
 static std::string MakeShortRelPath(const char *fullPath)
@@ -701,11 +737,16 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
         fallbackLabel = "**Factory Defaults**";
     }
 
+    const std::string curAcfName = GetCurrentAircraftName();
     if (!targetExists)
     {
         mResetPreviewStatus = "NOT SAVED";
         mResetPreviewStatusBg = ImVec4(0.32f, 0.36f, 0.40f, 1.0f);
         mResetPreviewStatusFg = ImVec4(0.92f, 0.94f, 0.96f, 1.0f);
+
+        std::string acfHeader;
+        if (target == CONFIG_TARGET_AIRCRAFT && !curAcfName.empty())
+            acfHeader = "**Aircraft:** **<badge=#2e7d32>" + curAcfName + "</badge>**\n\n";
 
         if (target == CONFIG_TARGET_LIVERY && fileRelPath.empty())
         {
@@ -719,7 +760,7 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
                 (config.cfg_type == CONFIG_TARGET_LIVERY)
                     ? "Airline"
                     : ((config.cfg_type == CONFIG_TARGET_AIRCRAFT) ? "Aircraft" : "Global");
-            mResetPreviewIntroMd =
+            mResetPreviewIntroMd = acfHeader +
                 "No **" + std::string(scopeName) + "** configuration file exists on disk" +
                 (fileRelPath.empty() ? "." : (" (`" + fileRelPath + "`).")) +
                 "\n\nNothing to reset -- **" + std::string(scopeName) + "** uses " +
@@ -728,7 +769,7 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
         }
         else
         {
-            mResetPreviewIntroMd =
+            mResetPreviewIntroMd = acfHeader +
                 "No **" + std::string(scopeName) + "** configuration file exists on disk" +
                 (fileRelPath.empty() ? "." : (" (`" + fileRelPath + "`).")) +
                 "\n\nNothing to reset -- X-RAAS is currently using " + fallbackLabel + ".";
@@ -785,7 +826,10 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
                                  ? static_cast<int>(BuildConfigDiffs(config, beforeCfg).size())
                                  : 0;
 
-    std::string intro = "**File:** `" + fileRelPath + "`\n\n";
+    std::string intro;
+    if (target == CONFIG_TARGET_AIRCRAFT && !curAcfName.empty())
+        intro += "**Aircraft:** **<badge=#2e7d32>" + curAcfName + "</badge>**\n";
+    intro += "**File:** `" + fileRelPath + "`\n\n";
     if (overriddenByHigher)
     {
         const char *higherName = (config.cfg_type == CONFIG_TARGET_LIVERY) ? "Airline" : "Aircraft";
@@ -2091,6 +2135,16 @@ void SettingsWindow::buildPreferencesContent()
                   "An <badge=#2e7d32>AIRCRAFT</badge> configuration is currently active for this plane and overrides Global settings.\n\n"
                   "Click **Reset Aircraft** first to fall back to and edit the Global configuration.";
 
+        const std::string curAcfUiName = GetCurrentAircraftName();
+        const std::string dynSaveAcfTip = !curAcfUiName.empty()
+            ? ("<badge=#2e7d32>AIRCRAFT</badge> Save the current settings for **<badge=#2e7d32>" +
+               curAcfUiName + "</badge>** only." MAN_REF("5"))
+            : std::string(save_acf_tooltip);
+        const std::string dynResetAcfTip = !curAcfUiName.empty()
+            ? ("<badge=#2e7d32>RESET AIRCRAFT</badge> Remove the configuration for **<badge=#2e7d32>" +
+               curAcfUiName + "</badge>**. Falls back to the global configuration if present, or plugin defaults." MAN_REF("5"))
+            : std::string(reset_acf_tooltip);
+
         ImGui::TableNextRow();
         ImGui::TableNextColumn();
         ImGui::BeginDisabled(acfLocked);
@@ -2098,7 +2152,7 @@ void SettingsWindow::buildPreferencesContent()
                 (config.cfg_type == CONFIG_TARGET_AIRCRAFT)
                     ? ICON_FA_SAVE " Save Aircraft <pill=#143d16 fg=#9effb0>ACTIVE</pill>###save_aircraft"
                     : ICON_FA_SAVE " Save Aircraft###save_aircraft",
-                saveBtnW, acfLocked ? nullptr : save_acf_tooltip, kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
+                saveBtnW, acfLocked ? nullptr : dynSaveAcfTip.c_str(), kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt))
         {
             save_config(&config, CONFIG_TARGET_AIRCRAFT);
             LoadConfig();
@@ -2128,7 +2182,7 @@ void SettingsWindow::buildPreferencesContent()
         }
         ImGui::TableNextColumn();
         if (drawResetWithPreview(
-                ICON_FA_UNDO " Reset Aircraft###reset_aircraft", reset_acf_tooltip,
+                ICON_FA_UNDO " Reset Aircraft###reset_aircraft", dynResetAcfTip.c_str(),
                 acfLocked, "##reset_acf_locked_tip", acfLockedTip, true,
                 kAircraftBtn, kAircraftHov, kAircraftAct, kWhiteTxt,
                 CONFIG_TARGET_AIRCRAFT, ICON_FA_INFO_CIRCLE "##preview_reset_aircraft",
@@ -2339,15 +2393,20 @@ void SettingsWindow::buildPreferencesContent()
         if (ImGui::BeginInfoBox("##xraas_cfg_scopes_infobox", &mCfgHelpOpen,
                                 mCfgHelpAnchorMin, mCfgHelpAnchorMax, ib))
         {
-            ImGui::Markdown::TextWrapped(
+            const std::string acfScopeName = GetCurrentAircraftName();
+            const std::string acfRowDesc = !acfScopeName.empty()
+                ? ("Applies to all liveries of **<badge=#2e7d32>" + acfScopeName + "</badge>**.")
+                : std::string("Applies to all liveries of the loaded aircraft.");
+            const std::string scopesMd =
                 "X-RAAS loads configuration files from **most specific to least specific** "
                 "(only the currently active scope and more-specific overrides can be saved):\n\n"
                 "<!-- table: borderless noheader cols=\"86,304\" -->\n"
                 "| Scope | Precedence |\n"
                 "|---:|:---|\n"
                 "| <badge=#1e5f99>AIRLINE</badge> | Highest -- applies only to the current livery. |\n"
-                "| <badge=#2e7d32>AIRCRAFT</badge> | Applies to all liveries of the loaded aircraft. |\n"
-                "| <badge=#607d8b>GLOBAL</badge> | Fallback default for every compatible aircraft. |");
+                "| <badge=#2e7d32>AIRCRAFT</badge> | " + acfRowDesc + " |\n"
+                "| <badge=#607d8b>GLOBAL</badge> | Fallback default for every compatible aircraft. |";
+            ImGui::Markdown::TextWrapped(scopesMd);
             ImGui::Spacing();
             ImGui::Separator();
             ImGui::Spacing();
@@ -2471,14 +2530,6 @@ static char *config_target2filename(conf_target_t target)
     default:
         VERIFY(0);
     }
-}
-
-static std::string GetCurrentAircraftName()
-{
-    char acfFile[512] = "";
-    char acfPath[512] = "";
-    XPLMGetNthAircraftModel(0, acfFile, acfPath);
-    return std::string(acfFile);
 }
 
 static void PostConfigActionToast(const char *title, const std::string &bodyMd,
