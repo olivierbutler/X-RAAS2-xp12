@@ -223,8 +223,10 @@ static const char *FormatAlertFilterName(int filterVal)
     }
 }
 
-static std::string GetCurrentAircraftName()
+static std::string GetCurrentAircraftName(bool *outIsUiName = nullptr)
 {
+    if (outIsUiName)
+        *outIsUiName = false;
     static bool sUiNameDrChecked = false;
     static XPLMDataRef sUiNameDr = nullptr;
     if (!sUiNameDrChecked)
@@ -248,13 +250,34 @@ static std::string GetCurrentAircraftName()
             while (e > s && std::isspace(static_cast<unsigned char>(*(e - 1))))
                 --e;
             if (e > s)
-                return std::string(s, static_cast<size_t>(e - s));
+            {
+                std::string cand(s, static_cast<size_t>(e - s));
+                std::string lower = cand;
+                for (char &ch : lower)
+                    ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                if (lower != "none" && lower != "n/a" &&
+                    lower != "unknown" && lower != "untitled")
+                {
+                    if (outIsUiName)
+                        *outIsUiName = true;
+                    return cand;
+                }
+            }
         }
     }
     char acfFile[512] = "";
     char acfPath[512] = "";
     XPLMGetNthAircraftModel(0, acfFile, acfPath);
     return std::string(acfFile);
+}
+
+static std::string FormatAircraftBadgeMd(const std::string &name, bool isUiName)
+{
+    if (name.empty())
+        return "";
+    return isUiName
+        ? ("<badge=#2e7d32 bold>" + name + "</badge>")
+        : ("<badge=#174a5c mono>" + name + "</badge>");
 }
 
 static std::string MakeShortRelPath(const char *fullPath)
@@ -737,7 +760,9 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
         fallbackLabel = "**Factory Defaults**";
     }
 
-    const std::string curAcfName = GetCurrentAircraftName();
+    bool curAcfIsUi = false;
+    const std::string curAcfName = GetCurrentAircraftName(&curAcfIsUi);
+    const std::string curAcfBadge = FormatAircraftBadgeMd(curAcfName, curAcfIsUi);
     if (!targetExists)
     {
         mResetPreviewStatus = "NOT SAVED";
@@ -745,8 +770,8 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
         mResetPreviewStatusFg = ImVec4(0.92f, 0.94f, 0.96f, 1.0f);
 
         std::string acfHeader;
-        if (target == CONFIG_TARGET_AIRCRAFT && !curAcfName.empty())
-            acfHeader = "**Aircraft:** **<badge=#2e7d32>" + curAcfName + "</badge>**\n\n";
+        if (target == CONFIG_TARGET_AIRCRAFT && !curAcfBadge.empty())
+            acfHeader = "**Aircraft:** " + curAcfBadge + "\n\n";
 
         if (target == CONFIG_TARGET_LIVERY && fileRelPath.empty())
         {
@@ -827,8 +852,8 @@ void SettingsWindow::RefreshResetPreview(conf_target_t target)
                                  : 0;
 
     std::string intro;
-    if (target == CONFIG_TARGET_AIRCRAFT && !curAcfName.empty())
-        intro += "**Aircraft:** **<badge=#2e7d32>" + curAcfName + "</badge>**\n";
+    if (target == CONFIG_TARGET_AIRCRAFT && !curAcfBadge.empty())
+        intro += "**Aircraft:** " + curAcfBadge + "\n";
     intro += "**File:** `" + fileRelPath + "`\n\n";
     if (overriddenByHigher)
     {
@@ -2135,14 +2160,16 @@ void SettingsWindow::buildPreferencesContent()
                   "An <badge=#2e7d32>AIRCRAFT</badge> configuration is currently active for this plane and overrides Global settings.\n\n"
                   "Click **Reset Aircraft** first to fall back to and edit the Global configuration.";
 
-        const std::string curAcfUiName = GetCurrentAircraftName();
-        const std::string dynSaveAcfTip = !curAcfUiName.empty()
-            ? ("<badge=#2e7d32>AIRCRAFT</badge> Save the current settings for **<badge=#2e7d32>" +
-               curAcfUiName + "</badge>** only." MAN_REF("5"))
+        bool curAcfIsUi = false;
+        const std::string curAcfUiName = GetCurrentAircraftName(&curAcfIsUi);
+        const std::string curAcfBadge = FormatAircraftBadgeMd(curAcfUiName, curAcfIsUi);
+        const std::string dynSaveAcfTip = !curAcfBadge.empty()
+            ? ("<badge=#2e7d32>AIRCRAFT</badge> Save the current settings for " +
+               curAcfBadge + " only." MAN_REF("5"))
             : std::string(save_acf_tooltip);
-        const std::string dynResetAcfTip = !curAcfUiName.empty()
-            ? ("<badge=#2e7d32>RESET AIRCRAFT</badge> Remove the configuration for **<badge=#2e7d32>" +
-               curAcfUiName + "</badge>**. Falls back to the global configuration if present, or plugin defaults." MAN_REF("5"))
+        const std::string dynResetAcfTip = !curAcfBadge.empty()
+            ? ("<badge=#2e7d32>RESET AIRCRAFT</badge> Remove the configuration for " +
+               curAcfBadge + ". Falls back to the global configuration if present, or plugin defaults." MAN_REF("5"))
             : std::string(reset_acf_tooltip);
 
         ImGui::TableNextRow();
@@ -2393,9 +2420,11 @@ void SettingsWindow::buildPreferencesContent()
         if (ImGui::BeginInfoBox("##xraas_cfg_scopes_infobox", &mCfgHelpOpen,
                                 mCfgHelpAnchorMin, mCfgHelpAnchorMax, ib))
         {
-            const std::string acfScopeName = GetCurrentAircraftName();
-            const std::string acfRowDesc = !acfScopeName.empty()
-                ? ("Applies to all liveries of **<badge=#2e7d32>" + acfScopeName + "</badge>**.")
+            bool acfScopeIsUi = false;
+            const std::string acfScopeName = GetCurrentAircraftName(&acfScopeIsUi);
+            const std::string acfScopeBadge = FormatAircraftBadgeMd(acfScopeName, acfScopeIsUi);
+            const std::string acfRowDesc = !acfScopeBadge.empty()
+                ? ("Applies to all liveries of " + acfScopeBadge + ".")
                 : std::string("Applies to all liveries of the loaded aircraft.");
             const std::string scopesMd =
                 "X-RAAS loads configuration files from **most specific to least specific** "
@@ -2583,7 +2612,9 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
     xraas_suppress_startup_toast = B_FALSE;
     gui_update();
 
-    const std::string acf = GetCurrentAircraftName();
+    bool acfIsUi = false;
+    const std::string acf = GetCurrentAircraftName(&acfIsUi);
+    const std::string acfBadge = FormatAircraftBadgeMd(acf, acfIsUi);
     switch (target)
     {
     case CONFIG_TARGET_LIVERY:
@@ -2595,12 +2626,12 @@ static void save_config(xraas_state_config_t *state_config, conf_target_t target
         break;
     case CONFIG_TARGET_AIRCRAFT:
         set_config_status(saved_aircraft_success, B_FALSE);
-        if (!acf.empty())
+        if (!acfBadge.empty())
         {
             PostConfigActionToast(
                 "X-RAAS Configuration Saved",
-                "<badge=#2e7d32>AIRCRAFT</badge> Saved for **" + acf +
-                    "** (`" + shortPath + "`).");
+                "<badge=#2e7d32>AIRCRAFT</badge> Saved for " + acfBadge +
+                    " (`" + shortPath + "`).");
         }
         else
         {
@@ -2651,7 +2682,9 @@ static void reset_config(conf_target_t target)
             nowUsing = hasGlobal ? "**Global**" : "**Factory Defaults**";
         }
 
-        const std::string acf = GetCurrentAircraftName();
+        bool acfIsUi = false;
+        const std::string acf = GetCurrentAircraftName(&acfIsUi);
+        const std::string acfBadge = FormatAircraftBadgeMd(acf, acfIsUi);
         switch (target)
         {
         case CONFIG_TARGET_LIVERY:
@@ -2663,12 +2696,12 @@ static void reset_config(conf_target_t target)
             break;
         case CONFIG_TARGET_AIRCRAFT:
             set_config_status(reset_aircraft_success, B_FALSE);
-            if (!acf.empty())
+            if (!acfBadge.empty())
             {
                 PostConfigActionToast(
                     "X-RAAS Configuration Reset",
-                    "<badge=#2e7d32>AIRCRAFT</badge> Removed config for **" + acf +
-                        "** (`" + shortPath + "`) -- now using " + nowUsing + ".");
+                    "<badge=#2e7d32>AIRCRAFT</badge> Removed config for " + acfBadge +
+                        " (`" + shortPath + "`) -- now using " + nowUsing + ".");
             }
             else
             {
