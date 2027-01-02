@@ -1478,7 +1478,8 @@ void SettingsWindow::buildPreferencesContent()
                     // Long vs. deep landing callout: segmented ToggleButtons + live audio preview
                     {
                         ImGui::Dummy(ImVec2(0.0f, std::round(2.0f * zoom)));
-                        LabelWithTooltip("Long vs. deep landing callout:", say_deep_landing_tooltip);
+                        ImGui::TextUnformatted("Long vs. deep landing callout:");
+                        const bool lblHov = ImGui::IsItemHovered();
 
                         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 4.0f);
                         bool isDeep = (config.say_deep_landing != B_FALSE);
@@ -1487,8 +1488,13 @@ void SettingsWindow::buildPreferencesContent()
                         {
                             config.say_deep_landing = isDeep ? B_TRUE : B_FALSE;
                         }
+                        const bool ctlHov = ImGui::IsItemHovered();
                         ImGui::PopStyleVar();
-                        Tooltip(say_deep_landing_tooltip);
+                        ImGui::PushStyleVar(ImGuiStyleVar_CellPadding, ImVec2(3.0f, 2.0f));
+                        ImGui::TimedTooltip::TextMDProxy(
+                            ImGui::GetID("##say_deep_landing_tip"), lblHov || ctlHov, "%s",
+                            say_deep_landing_tooltip);
+                        ImGui::PopStyleVar();
 
                         ImGui::SameLine(0.0f, std::round(6.0f * zoom));
                         const float spkH = ImGui::GetFrameHeight();
