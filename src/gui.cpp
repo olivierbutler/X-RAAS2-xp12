@@ -277,7 +277,7 @@ static std::string FormatAircraftBadgeMd(const std::string &name, bool isUiName)
         return "";
     return isUiName
         ? ("<badge=#2e7d32 fg=#ffffff bold>" + name + "</badge>")
-        : ("<badge=#0b3d4a fg=#ffffff mono bold>" + name + "</badge>");
+        : ("<badge=#0d6e82 fg=#ffffff mono bold>" + name + "</badge>");
 }
 
 static std::string MakeShortRelPath(const char *fullPath)
