@@ -136,7 +136,7 @@ enum
 };
 
 #define MAIN_WINDOW_W 840
-#define MAIN_WINDOW_H 584
+#define MAIN_WINDOW_H 594
 #define BUTTON_WIDTH 230
 
 #define ROUNDED 8.0f
@@ -276,8 +276,8 @@ static std::string FormatAircraftBadgeMd(const std::string &name, bool isUiName)
     if (name.empty())
         return "";
     return isUiName
-        ? ("<badge=#2e7d32 bold>" + name + "</badge>")
-        : ("<badge=#174a5c mono>" + name + "</badge>");
+        ? ("<badge=#2e7d32 fg=#ffffff bold>" + name + "</badge>")
+        : ("<badge=#0b3d4a fg=#ffffff mono bold>" + name + "</badge>");
 }
 
 static std::string MakeShortRelPath(const char *fullPath)
@@ -640,7 +640,7 @@ SettingsWindow::SettingsWindow(WndMode _mode)
     mChromeConfig.enable_glass = true;
     mChromeConfig.enable_opacity = true;
     mChromeConfig.enable_cursor_toggle = true;
-    SetBaselineMinContentSize(776, 542, 2400, 1800);
+    SetBaselineMinContentSize(776, 550, 2400, 1800);
 
     const bool loaded = xraas_ui_prefs().Bind("config_window", *this);
     ImGui::WindowChromeState &chrome = prefs_chrome_state();
