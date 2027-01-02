@@ -113,6 +113,7 @@ set(SRC
 	xraas_cfg.c
 	../api/c/XRAAS_ND_msg_decode.c
 	gui.cpp
+	manual_window.cpp
 	toast_overlay.cpp
 	xp_img_window.cpp
 	ImgWindow/ImgWindow.cpp
@@ -130,6 +131,7 @@ set(HDR
 	gui.h
 	gui_tooltips.h
 	init_msg.h
+	manual_window.h
 	nd_alert.h
 	rwy_key_tbl.h
 	snd_sys.h
@@ -214,6 +216,7 @@ target_compile_definitions(xraas2 PRIVATE
 	XPLM420=1
 	IMGWINDOW_USE_PANEL_GRAPHICS=1
 	IMGWINDOW_ENABLE_FONTAWESOME=1
+	IMGWINDOW_ENABLE_STANDARD_FONTS=1
 	ACF_TYPE=${ACF_TYPE}
 	COPYRIGHT_YEAR="${COPYRIGHT_YEAR}"
 	XRAAS2_BUILD_VERSION="${XRAAS2_BUILD_VERSION}"
@@ -224,7 +227,7 @@ if(XRAAS_EMBED)
 endif()
 
 if(APPLE)
-	target_compile_definitions(xraas2 PRIVATE APL=1 IBM=0 LIN=0 TARGET_OS_MAC=1 LACF_GLEW_USE_NATIVE_TLS=0)
+	target_compile_definitions(xraas2 PRIVATE APL=1 IBM=0 LIN=0 TARGET_OS_MAC=1 LACF_GLEW_USE_NATIVE_TLS=0 IMGUI_ENABLE_OSX_DEFAULT_CLIPBOARD_FUNCTIONS)
 elseif(WIN32)
 	target_compile_definitions(xraas2 PRIVATE APL=0 IBM=1 LIN=0 _WIN32_WINNT=0x0600)
 else()
@@ -288,10 +291,14 @@ elseif(WIN32)
 		${XPWIDGETS_LIBRARY}
 		"-lglu32"
 		"-lopengl32"
+		"-lgdi32"
+		"-lole32"
 		"-lws2_32"
 		"-lwinmm"
 		"-ldbghelp"
 		"-lpsapi"
+		"-lbcrypt"
+		"-lcrypt32"
 		"-lpthread"
 	)
 else()

@@ -27,6 +27,9 @@ extern "C" {
 
 extern const char *const monitor_conf_keys[NUM_MONITORS];
 bool_t load_configs(xraas_state_t *state);
+bool_t xraas_preview_config_stack(xraas_state_config_t *out_cfg,
+    bool_t include_global, bool_t include_aircraft, bool_t include_livery,
+    bool_t *out_has_global, bool_t *out_has_aircraft, bool_t *out_has_livery);
 
 #ifdef	__cplusplus
 }

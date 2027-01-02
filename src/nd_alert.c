@@ -18,7 +18,8 @@
 #include <string.h>
 
 #if	IBM
-#include <gl.h>
+#include <windows.h>
+#include <GL/gl.h>
 #elif	APL
 #include <OpenGL/gl.h>
 #else	/* LIN */
@@ -40,6 +41,7 @@
 #include "dbg_log.h"
 #include "init_msg.h"
 #include "text_rendering.h"
+#include "toast_overlay.h"
 #include "../api/c/XRAAS_ND_msg_decode.h"
 
 #include "nd_alert.h"
@@ -216,21 +218,17 @@ nd_alert_draw_cb(XPLMDrawingPhase phase, int before, void *refcon)
 	UNUSED(before);
 	UNUSED(refcon);
 
-	if (overlay.buf == NULL || !xraas_is_on() || view_is_external())
+	/* 3D cockpit panel.png ND integration only (2D on-screen overlay uses ImgToastWindow). */
+	if (overlay_info == NULL || overlay.buf == NULL || !xraas_is_on() ||
+	    view_is_external())
 		return (1);
 
 	glBindTexture(GL_TEXTURE_2D, overlay.texture);
 
-	if (overlay_info != NULL) {
-		for (ND_coords_t *nd = list_head(&overlay_info->NDs);
-		    nd != NULL; nd = list_next(&overlay_info->NDs, nd)) {
-			nd_alert_draw_at(nd->x, nd->y, nd->w, nd->h,
-			    nd->hoff, nd->voff);
-		}
-	} else {
-		int screen_x, screen_y;
-		XPLMGetScreenSize(&screen_x, &screen_y);
-		nd_alert_draw_at(0, 0, screen_x, screen_y, 0.5, 0.98);
+	for (ND_coords_t *nd = list_head(&overlay_info->NDs);
+	    nd != NULL; nd = list_next(&overlay_info->NDs, nd)) {
+		nd_alert_draw_at(nd->x, nd->y, nd->w, nd->h,
+		    nd->hoff, nd->voff);
 	}
 
 	return (1);
@@ -600,9 +598,15 @@ ND_alerts_init(void)
 	dr_create_i(&dr_overlay, &alert_overlay_dis, B_TRUE, OVERLAY_DIS_DR);
 	XPLMRegisterFlightLoopCallback(alert_sched_cb, ND_SCHED_INTVAL, NULL);
 
-	XPLMRegisterDrawCallback(nd_alert_draw_cb,
-	    overlay_info != NULL ? xplm_Phase_Gauges : xplm_Phase_Window,
-	    0, NULL);
+	/*
+	 * Only register the OpenGL xplm_Phase_Gauges callback when drawing into
+	 * an aircraft's 3D cockpit panel.png ND. 2D on-screen visual alerts are
+	 * rendered via ImgToastWindow (Panel Graphics + OpenGL fallback).
+	 */
+	if (overlay_info != NULL) {
+		XPLMRegisterDrawCallback(nd_alert_draw_cb, xplm_Phase_Gauges,
+		    0, NULL);
+	}
 
 	fdr_find(&dr_local_x, "sim/flightmodel/position/local_x");
 	fdr_find(&dr_local_y, "sim/flightmodel/position/local_y");
@@ -720,9 +724,10 @@ ND_alerts_fini()
 	dr_delete(&dr);
 	dr_delete(&dr_overlay);
 	XPLMUnregisterFlightLoopCallback(alert_sched_cb, NULL);
-	XPLMUnregisterDrawCallback(nd_alert_draw_cb,
-	    overlay_info != NULL ? xplm_Phase_Gauges : xplm_Phase_Window,
-	    0, NULL);
+	if (overlay_info != NULL) {
+		XPLMUnregisterDrawCallback(nd_alert_draw_cb, xplm_Phase_Gauges,
+		    0, NULL);
+	}
 
 	if (overlay_info != NULL) {
 		ND_coords_t *nd;
@@ -792,9 +797,35 @@ ND_alert(nd_alert_msg_type_t msg, nd_alert_level_t level, const char *rwy_id,
 	alert_status = msg;
 	alert_start_time = microclock();
 
-	if ((xraas_state->config.nd_alert_overlay_enabled &&
-	    alert_overlay_dis == 0) || overlay_info != NULL)
+	/* 3D cockpit panel.png ND texture path (OpenGL xplm_Phase_Gauges) */
+	if (overlay_info != NULL)
 		render_alert_texture();
+
+	/* 2D on-screen overlay path (ImgToastWindow -- Panel Graphics + OpenGL fallback) */
+	if ((xraas_state->config.nd_alert_overlay_force ||
+	    (overlay_info == NULL &&
+	    xraas_state->config.nd_alert_overlay_enabled &&
+	    alert_overlay_dis == 0)) &&
+	    xraas_is_on() && !view_is_external()) {
+		char decoded[32] = { 0 };
+		int color = XRAAS_ND_ALERT_GREEN;
+		if (XRAAS_ND_msg_decode(alert_status, decoded, &color) != 0) {
+			char body[96];
+			const bool_t is_amber = (color != XRAAS_ND_ALERT_GREEN);
+			snprintf(body, sizeof (body), "<big>**%s**</big>",
+			    decoded);
+			toast_overlay_post(
+			    is_amber ? "X-RAAS Alert" : "X-RAAS Advisory",
+			    body,
+			    is_amber ? XRAAS_TOAST_WARNING : XRAAS_TOAST_SUCCESS,
+			    is_amber ? 10 : 5,
+			    (float)xraas_state->config.nd_alert_timeout,
+			    B_TRUE,
+			    "Click <icon close /> to dismiss",
+			    "xraas_nd_alert",
+			    B_FALSE);
+		}
+	}
 }
 
 void

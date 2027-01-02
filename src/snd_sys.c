@@ -90,6 +90,17 @@ static list_t playback_queue;
 static alc_t *alc = NULL;
 static bool_t openal_shared = B_FALSE;
 
+/*
+ * Dedicated preview cache so the Configuration window can immediately preview
+ * unsaved on-screen speech settings (TTS vs. recorded, Male vs. Female, live
+ * volume slider) even before the user clicks Save or while X-RAAS is inhibited.
+ */
+static alc_t *preview_alc = NULL;
+static wav_t *preview_wav = NULL;
+static msg_type_t preview_wav_msg = NUM_MSGS;
+static bool_t preview_wav_female = B_FALSE;
+static alc_t *preview_wav_alc = NULL;
+
 static void
 set_sound_on(bool_t flag)
 {
@@ -367,9 +378,28 @@ errout:
 }
 
 void
+snd_sys_preview_fini(void)
+{
+	if (preview_wav != NULL) {
+		wav_stop(preview_wav);
+		wav_free(preview_wav);
+		preview_wav = NULL;
+		preview_wav_alc = NULL;
+		preview_wav_msg = NUM_MSGS;
+	}
+	if (preview_alc != NULL) {
+		openal_fini(preview_alc);
+		preview_alc = NULL;
+	}
+}
+
+void
 snd_sys_fini(void)
 {
 	dbg_log(snd, 1, "snd_sys_fini");
+
+	/* Always tear down any live preview clip/context before closing alc. */
+	snd_sys_preview_fini();
 
 	if (!inited)
 		return;
@@ -406,17 +436,70 @@ snd_sys_set_shared(bool_t flag)
 }
 
 void
-snd_sys_preview_msg(msg_type_t msg, double gain)
+snd_sys_preview_msg(msg_type_t msg, double gain, bool_t use_tts,
+    bool_t voice_female)
 {
+	alc_t *target_alc;
+
 	if (msg >= NUM_MSGS)
 		return;
-	if (xraas_state != NULL && xraas_state->config.use_tts) {
+
+	if (use_tts) {
+		if (preview_wav != NULL)
+			wav_stop(preview_wav);
 		XPLMSpeakString(voice_msgs[msg].text);
 		return;
 	}
-	if (!inited || voice_msgs[msg].wav == NULL)
-		return;
-	wav_set_gain(voice_msgs[msg].wav, gain);
-	wav_stop(voice_msgs[msg].wav);
-	(void) wav_play(voice_msgs[msg].wav);
+
+	if (inited && alc != NULL) {
+		target_alc = alc;
+	} else {
+		if (preview_alc == NULL)
+			preview_alc = openal_init(NULL, openal_shared);
+		if (preview_alc == NULL)
+			return;
+		target_alc = preview_alc;
+	}
+
+	if (preview_wav != NULL &&
+	    (preview_wav_msg != msg || preview_wav_female != voice_female ||
+	    preview_wav_alc != target_alc)) {
+		wav_stop(preview_wav);
+		wav_free(preview_wav);
+		preview_wav = NULL;
+		preview_wav_alc = NULL;
+		preview_wav_msg = NUM_MSGS;
+	}
+
+	if (preview_wav == NULL) {
+		const char *gender_dir = (voice_female ? "female" : "male");
+		char fname[32];
+		char *pathname;
+
+		if (xraas_plugindir == NULL || xraas_plugindir[0] == '\0')
+			return;
+		snprintf(fname, sizeof (fname), "%s.opus",
+		    voice_msgs[msg].name);
+		pathname = mkpathname(xraas_plugindir, "data", "msgs",
+		    gender_dir, fname, NULL);
+		if (!file_exists(pathname, NULL)) {
+			free(pathname);
+			snprintf(fname, sizeof (fname), "%s.wav",
+			    voice_msgs[msg].name);
+			pathname = mkpathname(xraas_plugindir, "data", "msgs",
+			    gender_dir, fname, NULL);
+		}
+		preview_wav = wav_load(pathname, voice_msgs[msg].name,
+		    target_alc);
+		free(pathname);
+		if (preview_wav == NULL)
+			return;
+		preview_wav_msg = msg;
+		preview_wav_female = voice_female;
+		preview_wav_alc = target_alc;
+	}
+
+	wav_set_gain(preview_wav, gain);
+	wav_stop(preview_wav);
+	(void) wav_play(preview_wav);
 }

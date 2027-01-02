@@ -36,7 +36,7 @@ extern "C" {
 
 #define	TIP_ONOFF(title, on_desc, off_desc) \
 	"### " title "\n" \
-	"<!-- table: borderless noheader cols=40,320 -->\n" \
+	"<!-- table: borderless noheader cols=\"31,340\" -->\n" \
 	"| State | Meaning |\n" \
 	"|---|---|\n" \
 	"| <pill=#2e7d32> ON </pill> | " on_desc " |\n" \
@@ -260,9 +260,13 @@ static const char *openal_shared_tooltip =
         "Create a dedicated OpenAL context for X-RAAS.");
 
 static const char *voice_female_tooltip =
-    TIP_ONOFF("Annunciation Voice Gender",
-        "Use the **female** recorded voice set.",
-        "Use the **male** recorded voice set.");
+    "### Annunciation Voice Gender\n"
+    "<!-- table: borderless noheader cols=\"48,320\" -->\n"
+    "| Voice | Meaning |\n"
+    "|---|---|\n"
+    "| <badge=#3a4756>Male</badge> | Use the **male** recorded voice set. |\n"
+    "| <badge=#3a4756>Female</badge> | Use the **female** recorded voice set. |\n\n"
+    "<small>_Click or use the mouse wheel to switch. Ignored when_ ***Use Text-To-Speech*** _is enabled._</small>";
 
 #if	ACF_TYPE == NO_ACF_TYPE
 static const char *min_engines_tooltip =
@@ -275,7 +279,8 @@ static const char *min_mtow_tooltip =
 #endif	/* ACF_TYPE == NO_ACF_TYPE */
 
 static const char *voice_volume_tooltip =
-    "Relative audio gain for X-RAAS aural annunciations (`0 %` to `100 %`).";
+    "Relative audio gain for X-RAAS aural annunciations (`0 %` to `100 %`).\n\n"
+    "<small>_Release or scroll to hear a live **Caution** volume preview using your selected recorded voice (ignored while OS Text-to-Speech is active)._</small>";
 
 static const char *save_liv_tooltip =
     "<badge=#1e5f99>AIRLINE</badge> Save the current settings for the **active livery** only. Loaded whenever this livery is selected; otherwise falls back to the aircraft configuration."
@@ -378,7 +383,7 @@ static const char *max_takeoff_flap_tooltip =
 
 static const char *nd_alert_filter_tooltip =
     "### Visual Alert Severity Filter\n"
-    "<!-- table: borderless noheader cols=50,315 -->\n"
+    "<!-- table: borderless noheader cols=\"44,320\" -->\n"
     "| Mode | Alerts Displayed |\n"
     "|---|---|\n"
     "| <badge=#1e5f99> ALL </badge> | Show all alerts _(routine, non-routine, and caution)_. |\n"
@@ -394,17 +399,20 @@ static const char *nd_alert_overlay_font_size_tooltip =
     "Pixel size of the font rendered on the ND alert overlay.";
 
 static const char *say_deep_landing_tooltip =
-    TIP_ONOFF("Long Landing Phraseology",
-        "Announce <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge>.",
-        "Announce <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge>.")
-    "\n\n_Note: this only changes the spoken phrase; use the Monitor Settings tab to enable or disable the monitor._"
+    "### Long vs. Deep Landing Phraseology\n"
+    "<!-- table: borderless noheader cols=\"92,270\" -->\n"
+    "| Phrase | Meaning |\n"
+    "|---|---|\n"
+    "| <badge=#1a2a44 fg=#ffb347>LONG LANDING</badge> | Announce late touchdowns as **LONG LANDING**. |\n"
+    "| <badge=#1a2a44 fg=#ffb347>DEEP LANDING</badge> | Announce late touchdowns as **DEEP LANDING**. |\n\n"
+    "_Note: this only changes the spoken phrase; use the Monitor Settings tab to enable or disable the monitor._"
     MAN_REF("4.16");
 
 #ifndef	XRAAS_IS_EMBEDDED
 static const char *auto_disable_notify_tooltip =
     "### Auto-Inhibit Notification\n"
     "When the loaded aircraft does not meet minimum requirements, X-RAAS can display a brief notice explaining why it auto-inhibited.\n\n"
-    "<!-- table: borderless noheader cols=40,320 -->\n"
+    "<!-- table: borderless noheader cols=\"31,340\" -->\n"
     "| State | Meaning |\n"
     "|---|---|\n"
     "| <pill=#2e7d32> ON </pill> | Display the auto-inhibit notification. |\n"
